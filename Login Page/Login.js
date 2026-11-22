@@ -1,9 +1,5 @@
-// Login page. Demo only: checks the demo accounts in this browser. A real system must verify passwords on a server.
+// Login page. Checks the username and password against the PostgreSQL database through the server (api.js).
 const DASHBOARD = '../Dashboard/Dashboard.html';
-const DEMO = [
-  {u:'owner', p:'owner123', name:'Owner', role:'Owner'},
-  {u:'barista', p:'barista123', name:'Barista', role:'Barista'}
-];
 const card = document.getElementById('lf'), btn = card.querySelector('.go');
 const form = card, err = document.getElementById('err'), note = document.getElementById('notice'), pw = form.p;
 
@@ -15,7 +11,7 @@ if (msg) { note.textContent = msg; note.hidden = false; sessionStorage.removeIte
 // Shake the card when a login fails.
 const fail = text => { err.textContent = text; card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); };
 
-form.addEventListener('submit', e => {
+form.addEventListener('submit', async e => {
   e.preventDefault();
   const u = form.u.value.trim(), p = pw.value;
   err.textContent = '';
@@ -24,13 +20,15 @@ form.addEventListener('submit', e => {
     (!u ? form.u : pw).focus();
     return;
   }
-  const acct = DEMO.find(x => x.u == u && x.p == p);
-  if (!acct) {
-    fail('Wrong username or password. Check both and try again.');
-    pw.value = ''; pw.focus();
-    return;
-  }
-  sessionStorage.me = JSON.stringify(acct); // remember who logged in
   btn.disabled = true; btn.textContent = 'Logging in...';
-  setTimeout(() => location.href = DASHBOARD, 450);
+  try {
+    await BBApi.login(u, p);            // saves the token + sessionStorage.me (nav.js reads it)
+    setTimeout(() => location.href = DASHBOARD, 450);
+  } catch (error) {
+    btn.disabled = false; btn.textContent = 'Log in';   // change to match your button's original text
+    fail(error.message === 'Failed to fetch'
+      ? 'Cannot reach the server. Is it running (npm start)?'
+      : error.message);
+    pw.value = ''; pw.focus();
+  }
 });

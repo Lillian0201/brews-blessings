@@ -18,13 +18,14 @@
     <input id="p" name="p" type="password" autocomplete="current-password">
     <p id="err" class="err" role="alert"></p>
     <button class="go">Log in</button>
-    <p class="note">Role-based access: Owner/Manager or POS User (Barista). Auto-logout after inactivity.</p>
+    <p class="note">Role-based access: Owner/Manager or POS User (Barista). Auto-logout after inactivity. Logins are recorded in the audit log.</p>
   </form>
   <details>
     <summary>Demo accounts (remove before real use)</summary>
     <p>Owner: <code>owner</code> / <code>owner123</code><br>Barista: <code>barista</code> / <code>barista123</code></p>
   </details>
 </main>
+<script src="../api.js"></script>
 <script src="Login.js"></script>
 </body>
 </html>

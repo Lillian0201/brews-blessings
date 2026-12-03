@@ -6,87 +6,93 @@
   const me = BBNav.mount('exp');
   if (!me) return;
 
-  const money = n => '₱' + (+n).toLocaleString('en-US', {
+  const money = n => '\u20B1' + (+n).toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   });
 
-  // ---------- EXPENSE TRACKING ----------
-  const defaultExpenses = [
-    { date: '10/25', type: 'Supplies', desc: 'Cups and lids', amount: 1450 },
-    { date: '10/26', type: 'Transport', desc: 'Delivery', amount: 320 },
-    { date: '10/27', type: 'Utilities', desc: 'Electricity bill', amount: 3200 }
-  ];
+  // ---------- EXPENSE TRACKING (saved in the database through the API) ----------
+  const API = BBAPI.base;
 
-  function loadExpenses() {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  async function api(method, path, body) {
+    let res;
     try {
-      const raw = localStorage.getItem('bb');
-      if (raw) {
-        const data = JSON.parse(raw);
-        if (data && Array.isArray(data.exps) && data.exps.length > 0) {
-          return data.exps;
-        }
-      }
-    } catch (e) {
-      console.error(e);
+      res = await BBAPI.fetch(API + path, {
+        method,
+        headers: { ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined
+      });
+    } catch {
+      throw new Error("Can't reach the server. Check your connection and try again.");
     }
-    return defaultExpenses;
+    let data = null;
+    try { data = await res.json(); } catch { /* no body */ }
+    if (!res.ok) throw new Error((data && data.detail) || `Server error (${res.status}).`);
+    return data;
   }
 
-  function saveExpenses(exps) {
-    try {
-      const raw = localStorage.getItem('bb');
-      let data = raw ? JSON.parse(raw) : {};
-      data.exps = exps;
-      localStorage.setItem('bb', JSON.stringify(data));
-    } catch (e) {
-      console.error(e);
-    }
-  }
+  let expenses = [];
 
-  let expenses = loadExpenses();
+  const shortDate = iso => { const p = String(iso).split('-'); return p.length === 3 ? `${p[1]}/${p[2]}` : iso; };
 
-  function renderExpenses() {
+  function renderExpenses(message) {
     const tbody = document.getElementById('expenseTableBody');
+    if (message) {
+      tbody.innerHTML = `<tr><td colspan="4">${esc(message)}</td></tr>`;
+      return;
+    }
+    if (!expenses.length) {
+      tbody.innerHTML = '<tr><td colspan="4">No expenses recorded yet.</td></tr>';
+      return;
+    }
     tbody.innerHTML = expenses.map(item => `
       <tr>
-        <td>${item.date}</td>
-        <td>${item.type}</td>
-        <td>${item.desc}</td>
+        <td>${esc(shortDate(item.date))}</td>
+        <td>${esc(item.type)}</td>
+        <td>${esc(item.description)}</td>
         <td class="text-right">${money(item.amount)}</td>
       </tr>
     `).join('');
   }
 
+  async function loadExpenses() {
+    try {
+      expenses = await api('GET', '/expenses');
+      renderExpenses();
+    } catch (err) {
+      renderExpenses(err.message);
+    }
+  }
+
   const expDateInput = document.getElementById('expDate');
   if (expDateInput) {
-    const today = new Date();
-    expDateInput.value = today.toISOString().split('T')[0];
+    const d = new Date();
+    // local date, not UTC, so the default isn't off by a day early in the morning
+    expDateInput.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   const expenseForm = document.getElementById('expenseForm');
-  expenseForm.addEventListener('submit', (e) => {
+  expenseForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const type = document.getElementById('expType').value;
-    const amount = parseFloat(document.getElementById('expAmount').value) || 0;
-    const desc = document.getElementById('expDesc').value.trim();
-    const rawDate = document.getElementById('expDate').value;
-    
-    // Format mm/dd
-    let formattedDate = rawDate;
-    if (rawDate) {
-      const parts = rawDate.split('-');
-      if (parts.length === 3) formattedDate = `${parts[1]}/${parts[2]}`;
+    const saveBtn = expenseForm.querySelector('button[type="submit"]');
+    saveBtn.disabled = true;
+    try {
+      await api('POST', '/expenses', {
+        type: document.getElementById('expType').value,
+        amount: document.getElementById('expAmount').value,
+        description: document.getElementById('expDesc').value.trim(),
+        date: document.getElementById('expDate').value
+      });
+      document.getElementById('expAmount').value = '';
+      document.getElementById('expDesc').value = '';
+      await loadExpenses();
+    } catch (err) {
+      await BBDialog.notify('Expense save failed', err.message);
+    } finally {
+      saveBtn.disabled = false;
     }
-
-    expenses.unshift({ date: formattedDate, type, desc, amount });
-    saveExpenses(expenses);
-    renderExpenses();
-
-    // Reset form
-    document.getElementById('expAmount').value = '';
-    document.getElementById('expDesc').value = '';
-    alert('Expense saved successfully!');
   });
 
   // ---------- COMPLETE MENU PRODUCT RECIPES ----------
@@ -406,7 +412,7 @@
         if (recipes[name].category === cat) {
           const opt = document.createElement('option');
           opt.value = name;
-          opt.textContent = `${name} (₱${recipes[name].sellingPrice})`;
+          opt.textContent = `${name} (\u20B1${recipes[name].sellingPrice})`;
           optgroup.appendChild(opt);
         }
       });
@@ -467,12 +473,12 @@
     });
   });
 
-  saveCostingBtn.addEventListener('click', () => {
-    alert(`Product costing for ${productSelect.value} saved successfully!`);
+  saveCostingBtn.addEventListener('click', async () => {
+    await BBDialog.notify('Costing saved', `Product costing for ${productSelect.value} saved successfully!`);
   });
 
   // Init renders
-  renderExpenses();
+  loadExpenses();
   populateProductDropdown();
   calculateAndRenderCosting(productSelect.value);
 })();

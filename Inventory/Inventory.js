@@ -233,8 +233,8 @@
   function renderMovementLog() {
     $("moveRows").innerHTML = movements.length
       ? movements.slice(0, 20).map((movement) =>
-          `<tr><td>${esc(fmtDate(movement.date))}</td><td>${esc(movement.item)}</td><td>${esc(movement.type)}</td>
-           <td>${movement.qty}</td><td>${esc(movement.batchNo || "")}</td><td>${esc(movement.by || "")}</td></tr>`
+          `<tr><td data-label="Date">${esc(fmtDate(movement.date))}</td><td data-label="Item">${esc(movement.item)}</td><td data-label="Type">${esc(movement.type)}</td>
+           <td data-label="Quantity">${movement.qty}</td><td data-label="Batch no.">${esc(movement.batchNo || "—")}</td><td data-label="By">${esc(movement.by || "—")}</td></tr>`
         ).join("")
       : `<tr><td colspan="6" class="empty">No movements yet.</td></tr>`;
   }
@@ -248,12 +248,12 @@
 
     $("itemRows").innerHTML = shown.length
       ? shown.map((item) => `<tr data-item-id="${item.id}" tabindex="0">
-          <td>${esc(item.name)}</td><td>${esc(item.barcode || "")}</td><td>${esc(item.unit)}</td>
-          <td>${fmtPeso(item.unitCost)}</td><td>${item.beginning}</td><td>${item.stockIn}</td>
-          <td>${item.stockOut}</td><td>${item.remaining}</td><td>${item.reorderLevel}</td>
-          <td>${esc(item.batchNo)}</td>
-          <td><span class="badge ${String(item.status).toLowerCase().replace(/[^a-z]/g, "")}">${esc(item.status)}</span></td>
-          <td><button class="link" type="button" onclick="window.promptStockOut(${item.id}, '${esc(item.name).replace(/'/g, "\\'")}')">Stock-out</button></td>
+          <td data-label="Name">${esc(item.name)}</td><td data-label="Barcode">${esc(item.barcode || "—")}</td><td data-label="Unit">${esc(item.unit)}</td>
+          <td data-label="Unit Cost">${fmtPeso(item.unitCost)}</td><td data-label="Beginning">${item.beginning}</td><td data-label="Stock-in">${item.stockIn}</td>
+          <td data-label="Stock-out">${item.stockOut}</td><td data-label="Remaining">${item.remaining}</td><td data-label="Reorder Level">${item.reorderLevel}</td>
+          <td data-label="Batch no.">${esc(item.batchNo || "—")}</td>
+          <td data-label="Status"><span class="badge ${String(item.status).toLowerCase().replace(/\s/g, "-")}">${esc(item.status)}</span></td>
+          <td data-label="Actions" class="actions-cell"><button class="link" type="button" onclick="window.promptStockOut(${item.id}, '${esc(item.name).replace(/'/g, "\\'")}')">Stock-out</button></td>
         </tr>`).join("")
       : `<tr><td colspan="12" class="empty">No items match your search.</td></tr>`;
     selectItem(selectedId, { clearInputs: false, focusQuantity: false });

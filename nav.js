@@ -47,23 +47,50 @@
     out: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>'
   };
 
+
   const ico = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 
   // ---------- Styles (injected once, scoped to .side so they never clash with a page's own CSS) ----------
   const CSS = `
-.side{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh;overflow-y:auto;width:220px;flex-shrink:0;background:#3b2518;color:#f3e6d6;padding:16px 12px;display:flex;flex-direction:column;gap:4px;font:14px/1.45 system-ui,sans-serif;box-sizing:border-box}
+.side{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh;overflow-y:auto;width:200px;flex-shrink:0;background:#1f5459;color:#f3ede2;padding:16px 12px;display:flex;flex-direction:column;gap:4px;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;box-sizing:border-box}
 .side *{box-sizing:border-box}
-.side .brandbox{display:flex;align-items:center;gap:10px;font:700 14px/1.45 Georgia,serif;padding:4px 6px 18px}
-.side .brandbox img{width:36px;height:36px;border-radius:50%;background:#fff;object-fit:cover;flex-shrink:0}
+.side .brandbox{display:flex;flex-direction:column;align-items:flex-start;gap:8px;font:700 14px/1.3 Georgia,serif;padding:2px 4px 16px}
+.side .brandbox img{width:64px;height:64px;border-radius:50%;background:#fbf8f1;object-fit:cover;flex-shrink:0}
 .side nav,.side .foot{display:flex;flex-direction:column;gap:4px}
 .side nav{flex:1}
-.side a,.side button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;color:inherit;padding:10px;margin:0;border-radius:6px;cursor:pointer;transition:background .2s;font:inherit;text-decoration:none}
+.side a,.side button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;text-align:left;border:0;background:none;color:inherit;padding:10px 12px;margin:0;border-radius:10px;cursor:pointer;transition:background .2s,color .2s;font:inherit;font-size:13px;text-decoration:none}
 .side a:hover,.side button:hover{background:rgba(255,255,255,.12)}
-.side a.on{background:#9a5c2c;color:#fff}
-.side a:focus-visible,.side button:focus-visible{outline:3px solid #fff;outline-offset:1px}
-.side .ic{width:16px;height:16px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-@media(max-width:760px){.side{position:static;align-self:stretch;height:auto;overflow:visible;width:auto}.side nav,.side .foot{flex-direction:row;flex-wrap:wrap}.side a,.side button{width:auto}}
+.side a.on{background:#f2ecdf;color:#1f5459;font-weight:600}
+.side a:focus-visible,.side button:focus-visible{outline:3px solid #f3ede2;outline-offset:1px}
+.side a.on:focus-visible{outline-color:#2f7d7d}
+.side .ic{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.side .sh{display:none}
+
+/* Tablet (iPad portrait and landscape): icon-only sidebar, names show as tooltips */
+@media(max-width:1100px) and (min-width:601px){
+.side{width:72px;padding:14px 8px;align-items:center}
+.side .brandbox{align-items:center;padding:0 0 14px}
+.side .brandbox img{width:44px;height:44px}
+.side .brandbox span,.side .lbl{display:none}
+.side nav,.side .foot{align-items:center}
+.side a,.side button{width:48px;height:48px;min-height:48px;justify-content:center;padding:0}
+.side .ic{width:22px;height:22px}
+}
+
+/* Phone: bottom tab bar */
+@media(max-width:600px){
+.side{position:fixed;top:auto;left:0;right:0;bottom:0;width:100%;height:auto;overflow:visible;flex-direction:row;align-items:center;gap:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:40;box-shadow:0 -4px 16px rgba(42,29,21,.18)}
+.side .brandbox,.side .lbl{display:none}
+.side .sh{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;hyphens:auto}
+.side nav{flex:1 1 auto;flex-direction:row;justify-content:space-around;gap:2px;min-width:0}
+.side .foot{flex:0 0 16.667%;min-width:0;flex-direction:row;gap:2px}
+.side nav a,.side .foot button{flex:1 1 0;min-width:0;max-width:none;flex-direction:column;justify-content:center;gap:3px;min-height:56px;padding:5px 2px;border-radius:12px;font-size:9px;line-height:1.15;text-align:center}
+.side .foot button{flex:1 1 0;min-width:0}
+.side .ic{width:19px;height:19px;flex-shrink:0}
+.side .ic{width:20px;height:20px}
+body:has(>.side){padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+}
 @media(prefers-reduced-motion:reduce){.side a,.side button{transition:none}}
 `;
 
@@ -149,7 +176,7 @@
     const item = (n) => {
       const href = PAGES[n[0]];
       const on = n[0] === active;
-      return `<a href="${esc(href)}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${ico(n[0])}${esc(n[1])}</a>`;
+      return `<a href="${esc(href)}" class="${on ? 'on' : ''}" title="${esc(n[1])}" aria-label="${esc(n[1])}"${on ? ' aria-current="page"' : ''}>${ico(n[0])}<span class="lbl">${esc(n[1])}</span><span class="sh" aria-hidden="true">${esc(n[1])}</span></a>`;
     };
 
     return `<aside class="side">
@@ -161,7 +188,7 @@
         ${nav.map(item).join('')}
       </nav>
       <div class="foot">
-        <button type="button" data-nav-out>${ico('out')}Log out</button>
+        <button type="button" data-nav-out title="Log out" aria-label="Log out">${ico('out')}<span class="lbl">Log out</span><span class="sh" aria-hidden="true">Log out</span></button>
       </div>
     </aside>`;
   }

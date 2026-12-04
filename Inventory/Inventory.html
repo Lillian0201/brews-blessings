@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Inventory | Brews &amp; Blessing</title>
   <link rel="stylesheet" href="Inventory.css">
+  <script src="../ui-dialogs.js"></script>
+  <script src="../nav.js"></script>
 </head>
 <body>
 <div class="layout">
@@ -14,7 +16,7 @@
       <h1>Inventory</h1>
       <div class="pills">
         <span class="pill plain" id="todayPill">Today: —</span>
-        <span class="pill" id="userPill">Logged in: —</span>
+        <span class="pill" id="userPill">Logged in</span>
         <span class="pill" id="lowPill">Stock alerts: 0</span>
       </div>
     </header>
@@ -34,7 +36,7 @@
 
     <section class="panel">
       <h3>Inventory Items</h3>
-      <div class="table-wrap">
+      <div class="table-wrap scrollable">
         <table>
           <thead>
             <tr>
@@ -51,7 +53,7 @@
     <div class="bottom-grid">
       <section class="panel">
         <h3>Stock movement log (FIFO)</h3>
-        <div class="table-wrap">
+        <div class="table-wrap scrollable">
           <table>
             <thead>
               <tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>Batch no.</th><th>By</th></tr>
@@ -81,8 +83,14 @@
     </div>
   </main>
 </div>
-<script src="../nav.js"></script>
-<script src="../inventory-store.js"></script>
+<script src="../api-client.js"></script>
 <script src="Inventory.js"></script>
+<script>
+  (function () {
+    // shared sidebar + login check (same as the other pages)
+    const user = BBNav.mount('inv');
+    if (user) document.getElementById('userPill').textContent = 'Logged in: ' + user.role;
+  })();
+</script>
 </body>
 </html>

@@ -1,15 +1,29 @@
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="en" class="page-loading">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Order/POS | Brews & Blessings</title>
+
   <link
     href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap"
     rel="stylesheet">
+
   <link rel="stylesheet" href="style.css">
+
+  <script src="../nav.js" defer></script>
+  <script src="../api-client.js" defer></script>
+  <script src="../ui-dialogs.js" defer></script>
+  <script src="./images.js" defer></script>
+  <script src="./menu.js" defer></script>
+  <script src="./script.js" defer></script>
 </head>
+
+<script>
+  window.addEventListener("load", function () {
+    document.documentElement.classList.remove("page-loading");
+  });
+</script>
 
 <body>
   <main>
@@ -55,11 +69,12 @@
         <div class="line"><span>Subtotal</span><span id="subtotal">₱0</span></div>
 
         <div class="line edit">
-          <label class="plain" for="discount">Discount (%)</label>
+          <label class="plain" for="discount">Discount</label>
           <div class="amt">
             <small class="hint" id="discHint"></small>
-            <input class="input" id="discount" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0">
-            <span class="unit" aria-hidden="true">%</span>
+            <select class="input" id="discount" aria-label="Choose a discount">
+              <option value="">No discount</option>
+            </select>
           </div>
         </div>
 
@@ -150,15 +165,6 @@
     <div class="modal-body" id="oBody"></div>
   </dialog>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-  <link rel="stylesheet" href="./style.css">
-
-<script src="../nav.js" defer></script>
-<script src="./images.js" defer></script>
-<script src="./menu.js" defer></script>
-<script src="../inventory-store.js" defer></script>
-<script src="./script.js" defer></script>
-</body>
+  <div class="toast" id="toast" popover="manual" role="status" aria-live="polite"></div>
 
 </html>

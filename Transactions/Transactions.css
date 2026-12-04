@@ -83,6 +83,7 @@ h3 { font-size: 14px; margin-bottom: 8px; }
 .card-head h2 { margin: 0; }
 .filters { display: flex; gap: 8px; }
 .filters input, .filters select { width: auto; min-width: 0; padding: 6px 9px; font-size: 13px; }
+.filters select { flex-shrink: 0; min-width: 165px; padding-right: 30px; text-overflow: clip; }
 .filters input { width: 170px; }
 
 /* ---------- Table ---------- */

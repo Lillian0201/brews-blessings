@@ -15,14 +15,14 @@
 
 body {
   margin: 0;
-  display: flex;
-  min-height: 100vh;
   font-family: "Segoe UI", Arial, sans-serif;
   background: var(--bg);
   color: var(--text);
 }
 
-.layout { display: flex; flex: 1; min-width: 0; min-height: 100vh; }
+body { display: flex; min-height: 100vh; }
+.layout { flex: 1; min-width: 0; min-height: 100vh; }
+.side { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 
 /* Sidebar */
 .sidebar {
@@ -113,10 +113,25 @@ body {
 }
 .panel h3 { margin: 0 0 12px; font-family: Georgia, serif; font-size: 17px; }
 .table-wrap { overflow-x: auto; }
+.table-wrap.scrollable { max-height: 400px; overflow: auto; }
+.table-wrap.scrollable thead th { position: sticky; top: 0; z-index: 1; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th, td { padding: 9px 8px; text-align: center; border-bottom: 1px solid var(--border); white-space: nowrap; }
 th { background: #efe2d2; font-weight: 600; }
 .empty { color: var(--muted); padding: 16px; }
+#itemRows tr[data-item-id] { cursor: pointer; }
+#itemRows tr[data-item-id]:hover { background: #fbf2e4; }
+#itemRows tr[data-item-id].selected > td { background: #f5e6cd; }
+#itemRows tr[data-item-id].selected > td {
+  box-shadow: inset 0 2px 0 #9a5c2c, inset 0 -2px 0 #9a5c2c;
+}
+#itemRows tr[data-item-id].selected > td:first-child {
+  box-shadow: inset 2px 0 0 #9a5c2c, inset 0 2px 0 #9a5c2c, inset 0 -2px 0 #9a5c2c;
+}
+#itemRows tr[data-item-id].selected > td:last-child {
+  box-shadow: inset -2px 0 0 #9a5c2c, inset 0 2px 0 #9a5c2c, inset 0 -2px 0 #9a5c2c;
+}
+#itemRows tr[data-item-id]:focus-visible { outline: 2px solid #9a5c2c; outline-offset: -2px; }
 button.link { background: none; border: none; color: var(--active); cursor: pointer; text-decoration: underline; }
 
 .badge { padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
@@ -141,7 +156,7 @@ button.link { background: none; border: none; color: var(--active); cursor: poin
 
 @media (max-width: 760px) {
   body { flex-direction: column; }
-  .layout { flex-direction: column; }
+  .side { position: static; height: auto; }
   .sidebar { width: 100%; flex-direction: row; flex-wrap: wrap; }
   .sidebar nav, .sidebar-bottom { flex-direction: row; flex-wrap: wrap; }
   .sidebar nav { flex: 1 1 100%; }

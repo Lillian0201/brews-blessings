@@ -1,47 +1,78 @@
 /* Transactions page: Sales, Discounts, Voided, Refunded + Refund and Void forms.
-   Data is kept in localStorage for now (mock). Replace load()/save() with fetch calls
-   to the backend when it is ready. */
+   Data now comes from the FastAPI backend. The server is the source of truth:
+   after every change we reload the list from it. */
 (() => {
   'use strict';
 
   /* ---------- Settings ---------- */
-  const VOID_ROLES = ['Owner'];        // who may void a sale (requirements do not say; change if needed)
-  const KEYS = { sales: 'bb_tx_sales', refunds: 'bb_tx_refunds' };   // separate from the shared 'bb' data so we never overwrite it
+  const API = BBAPI.base;
+  const VOID_ROLES = ['Owner'];
 
   /* ---------- Helpers ---------- */
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const peso = n => '₱' + Number(n).toLocaleString('en-PH', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
   const shortDate = iso => { const d = new Date(iso + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}`; };
-  const today = () => new Date().toISOString().slice(0, 10);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  function load(key, fallback) {
-    try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; }
-  }
-  function save(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or blocked */ }
+  /* ---------- API ---------- */
+  async function api(method, path, body) {
+    let res;
+    try {
+      res = await BBAPI.fetch(API + path, {
+        method,
+        headers: { ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined
+      });
+    } catch {
+      throw new Error("Can't reach the server. Check your connection and try again.");
+    }
+    let data = null;
+    try { data = await res.json(); } catch { /* no body */ }
+    if (!res.ok) throw new Error((data && data.detail) || `Server error (${res.status}).`);
+    return data;
   }
 
-  /* ---------- Seed data (matches the mockup) ---------- */
-  const SEED_SALES = [
-    { id: 'S01', date: '2026-10-28', orderNo: '001', items: [{ name: 'Spanish Latte', qty: 1, price: 180 }], discount: 0, serviceCharge: 0, payment: 'Cash', status: 'Completed' },
-    { id: 'S02', date: '2026-10-28', orderNo: '002', items: [{ name: 'Café Latte', qty: 1, price: 150 }], discount: 0, serviceCharge: 0, payment: 'Cash', status: 'Refunded' },
-    { id: 'S03', date: '2026-10-28', orderNo: '003', items: [{ name: 'Mocha Latte', qty: 1, price: 165 }], discount: 0, serviceCharge: 0, payment: 'Cash', status: 'Voided',
-      voidReason: 'Customer left before paying', voidedBy: 'Owner', voidedAt: '2026-10-28' }
-  ];
-  const SEED_REFUNDS = [
-    { id: 'R01', saleId: 'S02', item: 'Café Latte', amount: 150, reason: 'Wrong drink served', itemReturned: false,
-      requestedBy: 'Barista', requestedAt: '2026-10-28', status: 'Approved', approvedBy: 'Owner', approvedAt: '2026-10-28' }
-  ];
+  /* ---------- Data (filled from the server) ---------- */
+  let sales = [];
+  let refunds = [];
+  let loadError = '';
 
-  let sales = load(KEYS.sales, null) || SEED_SALES;
-  let refunds = load(KEYS.refunds, null) || SEED_REFUNDS;
-  const persist = () => {
-    save(KEYS.sales, sales); save(KEYS.refunds, refunds);
+  // The server sends numeric ids. The page keeps them as strings (they live in <select> values and data-attributes)
+  // and shows saleNo (S01, S02...) to the user.
+  function normalize(list) {
+    sales = list.map(s => ({
+      ...s,
+      id: String(s.id),
+      refunds: (s.refunds || []).map(r => ({ ...r, id: String(r.id), saleId: String(r.saleId) }))
+    }));
+    refunds = sales.flatMap(s => s.refunds);
+  }
+
+  async function refresh() {
+    try {
+      normalize(await api('GET', '/transactions?limit=1000'));
+      loadError = '';
+    } catch (err) {
+      loadError = err.message;
+    }
     window.dispatchEvent(new CustomEvent('transactions:changed'));   // Dashboard can listen to this
-  };
-  if (!localStorage.getItem(KEYS.sales)) persist();
+    renderAll();
+  }
+
+  let busy = false;
+  async function run(errorId, fn) {
+    if (busy) return;
+    busy = true;
+    ['#btnRequest', '#btnApprove', '#btnVoid'].forEach(id => { $(id).disabled = true; });
+    try { await fn(); }
+    catch (err) { showError(errorId, err.message); }
+    finally {
+      busy = false;
+      $('#btnRequest').disabled = false;
+      renderForms();   // restores the role-based state of Approve and Void
+    }
+  }
 
   /* ---------- Current user (session set by the Login page, read through nav.js) ---------- */
   function currentUser() {
@@ -50,31 +81,17 @@
   const isOwner = () => currentUser().role === 'Owner';
 
   /* ---------- Derived data ---------- */
-  const subtotal = s => s.items.reduce((sum, i) => sum + i.qty * i.price, 0);
-  const total = s => subtotal(s) - (s.discount || 0) + (s.serviceCharge || 0);
+  const subtotal = s => s.subtotal;
+  const total = s => s.total;
   const refundFor = (saleId, status) => refunds.find(r => r.saleId === saleId && (!status || r.status === status));
   const pendingFor = saleId => refundFor(saleId, 'Pending');
+  const saleNo = id => (sales.find(s => s.id === id) || {}).saleNo || id;
 
-  /* ---------- Audit log + inventory hooks ---------- */
-  function audit(action, tbl) {
-    // Same format nav.js uses for the shared Audit log: localStorage 'bb' -> audit[] of {t, u, a, tbl}
-    try {
-      const raw = localStorage.getItem('bb');
-      if (!raw) return;
-      const data = JSON.parse(raw);
-      if (!data || typeof data !== 'object' || Array.isArray(data)) return;
-      if (!Array.isArray(data.audit)) data.audit = [];
-      data.audit.unshift({ t: new Date().toLocaleString(), u: currentUser().name, a: action, tbl });
-      localStorage.setItem('bb', JSON.stringify(data));
-    } catch (error) {
-      console.error('Could not write audit log:', error);
-    }
-  }
-
+  /* ---------- Inventory hook (the server records who did what in the auditlog table) ---------- */
   // Inventory teammate: define window.Inventory = { restoreStock(info), recordWaste(info) } and these will be called.
   function inventory(type, sale, item) {
     const fn = type === 'restore' ? 'restoreStock' : 'recordWaste';
-    const info = { saleId: sale.id, orderNo: sale.orderNo, item, items: sale.items };
+    const info = { saleId: sale.id, saleNo: sale.saleNo, orderNo: sale.orderNo, item, items: sale.items };
     if (window.Inventory && typeof window.Inventory[fn] === 'function') window.Inventory[fn](info);
     else console.info(`[Inventory hook] ${fn}`, info);
   }
@@ -84,21 +101,22 @@
 
   const COLUMNS = {
     sales: [
-      ['Sale #', s => s.id], ['Date', s => shortDate(s.date)], ['Order #', s => s.orderNo],
+      ['Sale #', s => s.saleNo], ['Date', s => shortDate(s.date)], ['Order #', s => s.orderNo],
       ['Discount', s => s.discount ? peso(s.discount) : '—'], ['Service Charge', s => s.serviceCharge ? peso(s.serviceCharge) : '—'],
       ['Total', s => peso(total(s)), 'num'], ['Payment', s => s.payment], ['Status', statusCell]
     ],
     discounts: [
-      ['Sale #', s => s.id], ['Date', s => shortDate(s.date)], ['Order #', s => s.orderNo],
+      ['Sale #', s => s.saleNo], ['Date', s => shortDate(s.date)], ['Order #', s => s.orderNo],
       ['Subtotal', s => peso(subtotal(s)), 'num'], ['Discount', s => peso(s.discount), 'num'],
+      ['Reason', s => esc(s.discountNote || '—')],
       ['Total', s => peso(total(s)), 'num'], ['Status', statusCell]
     ],
     voided: [
-      ['Sale #', s => s.id], ['Date', s => shortDate(s.date)], ['Order #', s => s.orderNo],
+      ['Sale #', s => s.saleNo], ['Date', s => shortDate(s.date)], ['Order #', s => s.orderNo],
       ['Total', s => peso(total(s)), 'num'], ['Void Reason', s => esc(s.voidReason || '—')], ['Voided By', s => esc(s.voidedBy || '—')]
     ],
     refunded: [
-      ['Sale #', s => s.id], ['Date', s => shortDate(s.date)], ['Order #', s => s.orderNo],
+      ['Sale #', s => s.saleNo], ['Date', s => shortDate(s.date)], ['Order #', s => s.orderNo],
       ['Refund', s => peso(refundFor(s.id, 'Approved')?.amount ?? 0), 'num'],
       ['Reason', s => esc(refundFor(s.id, 'Approved')?.reason || '—')],
       ['Restocked', s => refundFor(s.id, 'Approved')?.itemReturned ? 'Yes' : 'No'],
@@ -146,7 +164,7 @@
 
     const q = state.search.trim().toLowerCase();
     const rows = tabSales(state.tab).filter(s =>
-      (!q || s.id.toLowerCase().includes(q) || s.orderNo.toLowerCase().includes(q)) &&
+      (!q || s.saleNo.toLowerCase().includes(q) || s.orderNo.toLowerCase().includes(q)) &&
       (!state.payment || s.payment === state.payment));
 
     $('#txBody').innerHTML = rows.map(s => `
@@ -155,13 +173,13 @@
       </tr>`).join('');
 
     const empty = $('#emptyMsg');
-    empty.hidden = rows.length > 0;
-    empty.textContent = EMPTY[state.tab];
+    empty.hidden = !loadError && rows.length > 0;
+    empty.textContent = loadError || EMPTY[state.tab];
   }
 
   function fillSaleSelect(sel, list, keep) {
     sel.innerHTML = `<option value="">Select a sale</option>` +
-      list.map(s => `<option value="${s.id}">${s.id} · Order ${s.orderNo} · ${peso(total(s))}</option>`).join('');
+      list.map(s => `<option value="${s.id}">${s.saleNo} · Order ${s.orderNo} · ${peso(total(s))}</option>`).join('');
     if (keep && list.some(s => s.id === keep)) sel.value = keep;
   }
 
@@ -201,7 +219,7 @@
     $('#pendingBox').hidden = list.length === 0;
     $('#pendingList').innerHTML = list.map(r => `
       <li>
-        <span>${r.saleId} · ${peso(r.amount)}<small>${esc(r.reason)} · by ${esc(r.requestedBy)}</small></span>
+        <span>${saleNo(r.saleId)} · ${peso(r.amount)}<small>${esc(r.reason)} · by ${esc(r.requestedBy)}</small></span>
         ${isOwner() ? `<button type="button" class="btn btn-soft" data-review="${r.id}">Review</button>` : ''}
       </li>`).join('');
   }
@@ -255,36 +273,37 @@
     return { sale, amount, reason, item: itemName, itemReturned: $('#refundReturned').checked };
   }
 
-  function nextRefundId() { return 'R' + String(refunds.length + 1).padStart(2, '0'); }
+  const refundBody = f => ({ item: f.item, amount: f.amount, reason: f.reason, itemReturned: f.itemReturned });
 
   function requestRefund() {
     const f = readRefundForm(); if (!f) return;
-    if (pendingFor(f.sale.id)) { showError('#refundError', `Sale ${f.sale.id} already has a pending refund request.`); return; }
-    refunds.push({ id: nextRefundId(), saleId: f.sale.id, item: f.item, amount: f.amount, reason: f.reason, itemReturned: f.itemReturned,
-      requestedBy: currentUser().name, requestedAt: today(), status: 'Pending' });
-    audit('Requested refund for ' + f.sale.id, 'REFUND');
-    persist(); clearRefundForm(); renderAll();
-    toast(`Refund requested for ${f.sale.id}. An Owner/Manager needs to approve it.`);
+    if (pendingFor(f.sale.id)) { showError('#refundError', `Sale ${f.sale.saleNo} already has a pending refund request.`); return; }
+    return run('#refundError', async () => {
+      await api('POST', `/transactions/${f.sale.id}/refunds`, refundBody(f));
+      clearRefundForm(); await refresh();
+      toast(`Refund requested for ${f.sale.saleNo}. An Owner/Manager needs to approve it.`);
+    });
   }
 
   async function approveRefund() {
     if (!isOwner()) { showError('#refundError', 'Only an Owner/Manager can approve refunds.'); return; }
     const f = readRefundForm(); if (!f) return;
     const ok = await confirmAction('Approve this refund?',
-      `${peso(f.amount)} will be refunded for sale ${f.sale.id}. The sale will be marked Refunded and ${f.itemReturned ? 'the item will be restocked' : 'the item will be recorded as waste'}.`,
+      `${peso(f.amount)} will be refunded for sale ${f.sale.saleNo}. The sale will be marked Refunded and ${f.itemReturned ? 'the item will be restocked' : 'the item will be recorded as waste'}.`,
       'Approve refund');
     if (!ok) return;
 
-    let r = pendingFor(f.sale.id);
-    if (!r) { r = { id: nextRefundId(), saleId: f.sale.id, requestedBy: currentUser().name, requestedAt: today() }; refunds.push(r); }
-    Object.assign(r, { item: f.item, amount: f.amount, reason: f.reason, itemReturned: f.itemReturned,
-      status: 'Approved', approvedBy: currentUser().name, approvedAt: today() });
-    f.sale.status = 'Refunded';
-
-    inventory(f.itemReturned ? 'restore' : 'waste', f.sale, f.item);
-    audit('Approved refund for ' + f.sale.id, 'REFUND');
-    persist(); clearRefundForm(); state.selected = f.sale.id; state.tab = 'refunded'; renderAll();
-    toast(`Refund approved. ${f.sale.id} is now marked Refunded.`);
+    return run('#refundError', async () => {
+      let pending = pendingFor(f.sale.id);
+      if (!pending) {   // Owner refunding directly: create the request, then approve it
+        const created = await api('POST', `/transactions/${f.sale.id}/refunds`, refundBody(f));
+        pending = created.pendingRefund;
+      }
+      const res = await api('POST', `/refunds/${pending.id}/approve`, refundBody(f));
+      inventory(res.inventory.action, f.sale, res.inventory.item);
+      clearRefundForm(); state.selected = f.sale.id; state.tab = 'refunded'; await refresh();
+      toast(`Refund approved. ${f.sale.saleNo} is now marked Refunded.`);
+    });
   }
 
   function clearRefundForm() {
@@ -295,7 +314,7 @@
   }
 
   function reviewRequest(id) {
-    const r = refunds.find(x => x.id === id); if (!r) return;
+    const r = refunds.find(x => x.id === String(id)); if (!r) return;
     $('#refundSale').value = r.saleId;
     renderItemSelect();
     const sale = sales.find(s => s.id === r.saleId);
@@ -318,16 +337,15 @@
     showError('#voidError', '');
 
     const ok = await confirmAction('Void this sale?',
-      `Sale ${sale.id} (${peso(total(sale))}) will be marked Voided and its stock restored. This can't be undone.`, 'Void sale');
+      `Sale ${sale.saleNo} (${peso(total(sale))}) will be marked Voided and its stock restored. This can't be undone.`, 'Void sale');
     if (!ok) return;
 
-    Object.assign(sale, { status: 'Voided', voidReason: reason, voidedBy: currentUser().name, voidedAt: today() });
-    if (pendingFor(sale.id)) refunds = refunds.filter(r => !(r.saleId === sale.id && r.status === 'Pending'));
-    inventory('restore', sale, 'Whole order');
-    audit('Voided sale ' + sale.id, 'SALE');
-    persist();
-    $('#voidForm').reset(); state.selected = sale.id; state.tab = 'voided'; renderAll();
-    toast(`${sale.id} voided.`);
+    return run('#voidError', async () => {
+      const res = await api('POST', `/transactions/${sale.id}/void`, { reason });
+      inventory(res.inventory.action, sale, res.inventory.item);
+      $('#voidForm').reset(); state.selected = sale.id; state.tab = 'voided'; await refresh();
+      toast(`${sale.saleNo} voided.`);
+    });
   }
 
   /* ---------- Events ---------- */
@@ -362,11 +380,6 @@
 
     // Clear red outline once the user edits a field
     $$('input, select').forEach(el => el.addEventListener('input', () => el.classList.remove('invalid')));
-
-    // Keep in sync if another tab (e.g. POS) changes the data
-    window.addEventListener('storage', e => {
-      if (e.key === KEYS.sales || e.key === KEYS.refunds) { sales = load(KEYS.sales, sales); refunds = load(KEYS.refunds, refunds); renderAll(); }
-    });
   }
 
   /* ---------- Start ---------- */
@@ -375,6 +388,6 @@
     // adds the shared sidebar and starts the 10-minute auto-logout.
     if (!window.BBNav) { console.error('nav.js did not load. Check the script path in Transactions.html.'); return; }
     if (!BBNav.mount('tx')) return;
-    wire(); renderAll();
+    wire(); renderAll(); refresh();
   });
 })();

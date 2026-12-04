@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings | Brews & Blessings</title>
+  <link rel="stylesheet" href="Settings.css">
+  <script src="../ui-dialogs.js"></script>
+  <script src="../nav.js"></script>
+</head>
+
+<body>
+
+  <main>
+    <header class="page-head">
+      <h1>Settings</h1>
+    </header>
+
+    <div class="chips" role="tablist" aria-label="Settings sections">
+      <button type="button" class="chip on" data-tab="products" role="tab">Products</button>
+      <button type="button" class="chip" data-tab="discounts" role="tab">Discounts</button>
+      <button type="button" class="chip" data-tab="users" role="tab"><span class="full">Users &amp; roles</span><span
+          class="short">Users</span></button>
+      <button type="button" class="chip" data-tab="backup" role="tab">Backup</button>
+    </div>
+
+    <div class="grid-2" id="panels" data-show="products">
+
+      <!-- Products -->
+      <section class="card" id="cardProducts">
+        <div class="card-head">
+          <h4>Products</h4>
+          <div class="actions">
+            <button type="button" class="btn btn-soft btn-sm" id="editProductBtn" disabled>Edit</button>
+            <button type="button" class="btn btn-danger btn-sm" id="deleteProductBtn" disabled>Delete</button>
+            <button type="button" class="btn btn-pay btn-sm" id="addProductBtn">+ <span class="full">Add
+                product</span><span class="short">Add</span></button>
+          </div>
+        </div>
+        <div class="filter-bar">
+          <div class="cat-chips" id="catChips" role="group" aria-label="Filter by category"></div>
+          <input type="search" id="productSearch" placeholder="Search product" aria-label="Search products">
+        </div>
+        <div class="tbl scroll">
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Classic</th>
+                <th class="hide-md">Grandeur</th>
+                <th class="hide-md">Hot</th>
+              </tr>
+            </thead>
+            <tbody id="productsBody"></tbody>
+          </table>
+        </div>
+        <p class="hint-row">Click a product to select it, then Edit or Delete.</p>
+      </section>
+
+      <!-- Discounts -->
+      <section class="card" id="cardDiscounts">
+        <div class="card-head">
+          <h4>Discount types</h4>
+          <div class="actions">
+            <button type="button" class="btn btn-soft btn-sm" id="editDiscountBtn" disabled>Edit</button>
+            <button type="button" class="btn btn-danger btn-sm" id="deleteDiscountBtn" disabled>Delete</button>
+            <button type="button" class="btn btn-pay btn-sm" id="addDiscountBtn">+ Add</button>
+          </div>
+        </div>
+        <div class="tbl scroll">
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>%</th>
+                <th>Mode</th>
+              </tr>
+            </thead>
+            <tbody id="discountsBody"></tbody>
+          </table>
+        </div>
+        <p class="hint-row">Senior Citizen and PWD are fixed at 20% and can't be edited or deleted.</p>
+      </section>
+
+      <!-- Users -->
+      <section class="card" id="cardUsers">
+        <div class="card-head">
+          <h4>Users &amp; roles</h4>
+          <div class="actions">
+            <button type="button" class="btn btn-soft btn-sm" id="toggleUserBtn" disabled>Deactivate</button>
+            <button type="button" class="btn btn-pay btn-sm" id="addUserBtn">+ <span class="full">Add user</span><span
+                class="short">Add</span></button>
+          </div>
+        </div>
+        <div class="tbl scroll">
+          <table class="stack">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Username</th>
+                <th>Role</th>
+                <th>Active</th>
+              </tr>
+            </thead>
+            <tbody id="usersBody"></tbody>
+          </table>
+        </div>
+        <p class="hint-row">Click a user to select them.</p>
+      </section>
+
+      <!-- Backup -->
+      <section class="card" id="cardBackup">
+        <h4>Backup</h4>
+        <p class="backup-last" id="backupStatus">Last backup: Dec 3, 2026</p>
+        <button type="button" class="btn btn-pay" id="backupBtn">Backup Now</button>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ===== Product modal (Add + Edit) ===== -->
+  <div class="modal-wrap" id="productModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="prodTitle">
+      <div class="modal-head">
+        <h3 id="prodTitle">Add Product</h3><button type="button" class="icon-btn" data-close
+          aria-label="Close">&times;</button>
+      </div>
+      <form id="productForm" novalidate>
+        <div class="modal-body">
+          <p class="hint">Your entries are kept if you close this window. Use <b>Clear form</b> to start over.</p>
+          <div class="form-row">
+            <div class="form-group"><label for="prodName">Product Name</label><input type="text" id="prodName"
+                placeholder="e.g. Vanilla Latte"></div>
+            <div class="form-group"><label for="prodCategory">Category</label>
+              <select id="prodCategory">
+                <option value="Coffee">Coffee</option>
+                <option value="Non-Coffee">Non-Coffee</option>
+                <option value="Refreshers">Refreshers</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row three">
+            <div class="form-group"><label for="prodPrice">Classic (₱)</label><input type="number" id="prodPrice"
+                min="0" step="0.01" inputmode="decimal" placeholder="120"></div>
+            <div class="form-group"><label for="prodGrandeur">Grandeur (₱)</label><input type="number" id="prodGrandeur"
+                min="0" step="0.01" inputmode="decimal" placeholder="150"></div>
+            <div class="form-group"><label for="prodHot">Hot (₱, optional)</label><input type="number" id="prodHot"
+                min="0" step="0.01" inputmode="decimal" placeholder="Blank = none"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="prodPkg">Packaging Cost (₱)</label><input type="number" id="prodPkg"
+                min="0" step="0.01" inputmode="decimal" placeholder="8"></div>
+            <div class="form-group"><label class="check"><input type="checkbox" id="prodAvail" checked> Available on the
+                menu</label></div>
+          </div>
+          <div class="form-error" id="prodError" role="alert" hidden></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-link" data-clear>Clear form</button><span class="spacer"></span>
+          <button type="button" class="btn btn-soft" data-close>Close</button>
+          <button type="submit" class="btn btn-pay" id="prodSubmit">Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== Discount modal ===== -->
+  <div class="modal-wrap" id="discountModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="discTitle">
+      <div class="modal-head">
+        <h3 id="discTitle">Add Discount</h3><button type="button" class="icon-btn" data-close
+          aria-label="Close">&times;</button>
+      </div>
+      <form id="discountForm" novalidate>
+        <div class="modal-body">
+          <p class="hint">Your entries are kept if you close this window. Use <b>Clear form</b> to start over.</p>
+          <div class="form-group" style="margin-bottom:14px"><label for="discName">Discount Name</label><input
+              type="text" id="discName" placeholder="e.g. Student"></div>
+          <div class="form-row">
+            <div class="form-group"><label for="discPercent">Percent (%)</label><input type="number" id="discPercent"
+                min="0" max="100" step="0.01" inputmode="decimal" placeholder="10"></div>
+            <div class="form-group"><label for="discMode">Mode</label><select id="discMode">
+                <option value="Manual">Manual</option>
+                <option value="Fixed">Fixed</option>
+              </select></div>
+          </div>
+          <div class="form-error" id="discError" role="alert" hidden></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-link" data-clear>Clear form</button><span class="spacer"></span>
+          <button type="button" class="btn btn-soft" data-close>Close</button>
+          <button type="submit" class="btn btn-pay" id="discSubmit">Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== User modal ===== -->
+  <div class="modal-wrap" id="userModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="userTitle">
+      <div class="modal-head">
+        <h3 id="userTitle">Add User</h3><button type="button" class="icon-btn" data-close
+          aria-label="Close">&times;</button>
+      </div>
+      <form id="userForm" novalidate>
+        <div class="modal-body">
+          <p class="hint">Your entries are kept if you close this window. Use <b>Clear form</b> to start over.</p>
+          <div class="form-row">
+            <div class="form-group"><label for="userName">Full Name</label><input type="text" id="userName"
+                placeholder="e.g. Maria Santos"></div>
+            <div class="form-group"><label for="userUsername">Username</label><input type="text" id="userUsername"
+                placeholder="e.g. barista2" autocapitalize="none"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="userRole">Role</label>
+              <select id="userRole">
+                <option value="Barista">Barista (POS user)</option>
+                <option value="Owner">Owner</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </div>
+            <div class="form-group"><label for="userPassword">Password</label><input type="password" id="userPassword"
+                autocomplete="new-password" placeholder="At least 6 characters"></div>
+          </div>
+          <div class="form-error" id="userError" role="alert" hidden></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-link" data-clear>Clear form</button><span class="spacer"></span>
+          <button type="button" class="btn btn-soft" data-close>Close</button>
+          <button type="submit" class="btn btn-pay" id="userSubmit">Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../api-client.js"></script>
+  <script src="Settings.js"></script>
+</body>
+
+</html>

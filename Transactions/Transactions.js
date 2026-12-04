@@ -51,7 +51,18 @@
 
   async function refresh() {
     try {
-      normalize(await api('GET', '/transactions?limit=1000'));
+      const params = new URLSearchParams({ limit: '1000' });
+      const from = state.dateFrom || (state.month ? `${state.month}-01` : '');
+      let to = state.dateTo;
+      if (!to && state.month) {
+        const [year, month] = state.month.split('-').map(Number);
+        to = `${year}-${String(month).padStart(2, '0')}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
+      }
+      if (from) params.set('date_from', from);
+      if (to) params.set('date_to', to);
+      if (state.payment) params.set('payment', state.payment);
+      if (state.search.trim()) params.set('q', state.search.trim());
+      normalize(await api('GET', `/transactions?${params.toString()}`));
       loadError = '';
     } catch (err) {
       loadError = err.message;
@@ -97,39 +108,58 @@
   }
 
   /* ---------- UI state ---------- */
-  const state = { tab: 'sales', selected: null, search: '', payment: '' };
+  const now = new Date();
+  const monthValue = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const state = { tab: 'sales', selected: null, search: '', payment: '', month: monthValue, dateFrom: '', dateTo: '' };
+  $('#monthFilter').value = monthValue;
 
   const COLUMNS = {
     sales: [
-      ['Sale #', s => s.saleNo], ['Date', s => shortDate(s.date)], ['Order #', s => s.orderNo],
-      ['Discount', s => s.discount ? peso(s.discount) : '—'], ['Service Charge', s => s.serviceCharge ? peso(s.serviceCharge) : '—'],
-      ['Total', s => peso(total(s)), 'num'], ['Payment', s => s.payment], ['Status', statusCell]
+      ['Sale #', s => s.saleNo], ['Date & Time', s => s.createdAt ? new Date(s.createdAt).toLocaleString('en-PH') : shortDate(s.date)],
+      ['Products Ordered', s => productSummary(s)], ['Subtotal', s => peso(subtotal(s)), 'num'],
+      ['Discount', s => s.discount ? peso(s.discount) : '—', 'num'],
+      ['Total', s => peso(total(s)), 'num'], ['Payment', s => esc(s.payment)], ['Status', statusCell], ['Details', s => `<button type="button" class="btn btn-soft btn-details" data-details="${s.id}">View</button>`]
     ],
     discounts: [
       ['Sale #', s => s.saleNo], ['Date', s => shortDate(s.date)], ['Order #', s => s.orderNo],
       ['Subtotal', s => peso(subtotal(s)), 'num'], ['Discount', s => peso(s.discount), 'num'],
-      ['Reason', s => esc(s.discountNote || '—')],
-      ['Total', s => peso(total(s)), 'num'], ['Status', statusCell]
+      ['Reason', s => esc(s.discountNote || '—')], ['Total', s => peso(total(s)), 'num'], ['Status', statusCell]
     ],
-    voided: [
-      ['Sale #', s => s.saleNo], ['Date', s => shortDate(s.date)], ['Order #', s => s.orderNo],
-      ['Total', s => peso(total(s)), 'num'], ['Void Reason', s => esc(s.voidReason || '—')], ['Voided By', s => esc(s.voidedBy || '—')]
-    ],
-    refunded: [
-      ['Sale #', s => s.saleNo], ['Date', s => shortDate(s.date)], ['Order #', s => s.orderNo],
-      ['Refund', s => peso(refundFor(s.id, 'Approved')?.amount ?? 0), 'num'],
-      ['Reason', s => esc(refundFor(s.id, 'Approved')?.reason || '—')],
-      ['Restocked', s => refundFor(s.id, 'Approved')?.itemReturned ? 'Yes' : 'No'],
-      ['Approved By', s => esc(refundFor(s.id, 'Approved')?.approvedBy || '—')]
+    refundvoid: [
+      ['Type', r => r.recordType], ['Reference', r => r.reference], ['Date', r => r.dateLabel],
+      ['Products / Item', r => r.products], ['Amount', r => peso(r.amount), 'num'],
+      ['Reason', r => esc(r.reason || '—')], ['Status', r => `<span class="badge badge-${String(r.status).toLowerCase()}">${esc(r.status)}</span>`]
     ]
   };
   const EMPTY = {
-    sales: 'No transactions match your search.',
-    discounts: 'No discounted sales yet. Discounts applied at payment will show here.',
-    voided: 'No voided sales.',
-    refunded: 'No refunded sales.'
+    sales: 'No transactions match your selected dates or search.',
+    discounts: 'No discounted sales for this period.',
+    refundvoid: 'No refund or void records for this period.'
   };
-  const TITLES = { sales: 'Sale Transaction', discounts: 'Discounted Sales', voided: 'Voided Transactions', refunded: 'Refunded Transactions' };
+  const TITLES = { sales: 'Sale Transactions', discounts: 'Discounted Sales', refundvoid: 'Refund / Void Transactions' };
+
+  function productSummary(s) {
+    if (!s.items || !s.items.length) return '—';
+    const names = s.items.map(i => `${esc(i.name)} × ${Number(i.qty) || 1}`);
+    return `<span class="product-list" title="${names.join(', ')}">${names.join(', ')}</span>`;
+  }
+
+  function combinedRecords() {
+    const records = [];
+    sales.forEach(s => {
+      if (s.status === 'Voided') records.push({
+        id: `void-${s.id}`, recordType: 'Void', reference: s.saleNo,
+        dateLabel: s.createdAt ? new Date(s.createdAt).toLocaleString('en-PH') : shortDate(s.date),
+        products: productSummary(s), amount: s.total, reason: s.voidReason, status: 'Voided', saleId: s.id
+      });
+      (s.refunds || []).forEach(r => records.push({
+        id: `refund-${r.id}`, recordType: 'Refund', reference: s.saleNo,
+        dateLabel: r.requestedAt ? new Date(r.requestedAt).toLocaleString('en-PH') : shortDate(s.date),
+        products: esc(r.item || '—'), amount: r.amount, reason: r.reason, status: r.status, saleId: s.id
+      }));
+    });
+    return records.sort((a, b) => new Date(b.dateLabel) - new Date(a.dateLabel));
+  }
 
   function statusCell(s) {
     let html = `<span class="badge badge-${s.status.toLowerCase()}">${s.status}</span>`;
@@ -138,12 +168,9 @@
   }
 
   function tabSales(tab) {
-    switch (tab) {
-      case 'discounts': return sales.filter(s => s.discount > 0);
-      case 'voided': return sales.filter(s => s.status === 'Voided');
-      case 'refunded': return sales.filter(s => s.status === 'Refunded');
-      default: return sales;
-    }
+    if (tab === 'discounts') return sales.filter(s => s.discount > 0);
+    if (tab === 'refundvoid') return combinedRecords();
+    return sales;
   }
 
   /* ---------- Rendering ---------- */
@@ -163,18 +190,51 @@
     $('#txHead').innerHTML = `<tr>${cols.map(c => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr>`;
 
     const q = state.search.trim().toLowerCase();
-    const rows = tabSales(state.tab).filter(s =>
-      (!q || s.saleNo.toLowerCase().includes(q) || s.orderNo.toLowerCase().includes(q)) &&
-      (!state.payment || s.payment === state.payment));
+    const rows = tabSales(state.tab).filter(row => {
+      const searchable = state.tab === 'refundvoid'
+        ? `${row.reference} ${row.recordType} ${row.reason || ''} ${row.products}`.toLowerCase()
+        : `${row.saleNo} ${row.orderNo}`.toLowerCase();
+      return (!q || searchable.includes(q)) &&
+        (state.tab === 'refundvoid' || !state.payment || row.payment === state.payment);
+    });
 
-    $('#txBody').innerHTML = rows.map(s => `
-      <tr tabindex="0" data-id="${s.id}" class="${s.id === state.selected ? 'is-selected' : ''}">
-        ${cols.map(c => `<td class="${c[2] || ''}">${c[1](s)}</td>`).join('')}
-      </tr>`).join('');
+    $('#txBody').innerHTML = rows.map(row => {
+      const id = state.tab === 'refundvoid' ? row.saleId : row.id;
+      return `<tr tabindex="0" data-id="${id}" class="${String(id) === state.selected ? 'is-selected' : ''}">
+        ${cols.map(c => `<td class="${c[2] || ''}" data-label="${c[0]}">${c[1](row)}</td>`).join('')}
+      </tr>`;
+    }).join('');
 
     const empty = $('#emptyMsg');
     empty.hidden = !loadError && rows.length > 0;
     empty.textContent = loadError || EMPTY[state.tab];
+  }
+
+  async function showTransactionDetails(id) {
+    try {
+      const sale = await api('GET', `/transactions/${id}`);
+      const items = (sale.items || []).map(item => `
+        <tr><td>${esc(item.name)}</td><td>${Number(item.qty)}</td><td>${peso(item.price)}</td><td>${peso(Number(item.qty) * Number(item.price))}</td></tr>`).join('');
+      $('#detailsContent').innerHTML = `
+        <dl class="details-grid">
+          <div><dt>Sale #</dt><dd>${esc(sale.saleNo)}</dd></div>
+          <div><dt>Order #</dt><dd>${esc(sale.orderNo)}</dd></div>
+          <div><dt>Date &amp; Time</dt><dd>${sale.createdAt ? new Date(sale.createdAt).toLocaleString('en-PH') : esc(sale.date)}</dd></div>
+          <div><dt>Payment</dt><dd>${esc(sale.payment)}</dd></div>
+          <div><dt>Status</dt><dd>${esc(sale.status)}</dd></div>
+          <div><dt>Customer</dt><dd>${esc(sale.customer || '—')}</dd></div>
+        </dl>
+        <div class="details-items"><table><thead><tr><th>Product</th><th>Qty</th><th>Unit Price</th><th>Amount</th></tr></thead><tbody>${items || '<tr><td colspan="4">No item details available.</td></tr>'}</tbody></table></div>
+        <dl class="details-totals">
+          <div><dt>Subtotal</dt><dd>${peso(sale.subtotal)}</dd></div>
+          <div><dt>Discount</dt><dd>${peso(sale.discount)}</dd></div>
+          <div><dt>Service Charge</dt><dd>${peso(sale.serviceCharge)}</dd></div>
+          <div><dt>Total</dt><dd>${peso(sale.total)}</dd></div>
+        </dl>
+        ${sale.refunds?.length ? `<h4>Refund History</h4><ul>${sale.refunds.map(r => `<li>${esc(r.item)} — ${peso(r.amount)} — ${esc(r.status)} (${esc(r.reason)})</li>`).join('')}</ul>` : ''}
+        ${sale.voidReason ? `<p><strong>Void reason:</strong> ${esc(sale.voidReason)}</p>` : ''}`;
+      $('#detailsDialog').showModal();
+    } catch (err) { toast(err.message); }
   }
 
   function fillSaleSelect(sel, list, keep) {
@@ -301,7 +361,7 @@
       }
       const res = await api('POST', `/refunds/${pending.id}/approve`, refundBody(f));
       inventory(res.inventory.action, f.sale, res.inventory.item);
-      clearRefundForm(); state.selected = f.sale.id; state.tab = 'refunded'; await refresh();
+      clearRefundForm(); state.selected = f.sale.id; state.tab = 'refundvoid'; await refresh();
       toast(`Refund approved. ${f.sale.saleNo} is now marked Refunded.`);
     });
   }
@@ -343,17 +403,62 @@
     return run('#voidError', async () => {
       const res = await api('POST', `/transactions/${sale.id}/void`, { reason });
       inventory(res.inventory.action, sale, res.inventory.item);
-      $('#voidForm').reset(); state.selected = sale.id; state.tab = 'voided'; await refresh();
+      $('#voidForm').reset(); state.selected = sale.id; state.tab = 'refundvoid'; await refresh();
       toast(`${sale.saleNo} voided.`);
     });
   }
 
+  /* ---------- Table scrolling ---------- */
+  // Scrolls the transaction table from the wheel / touchpad itself, so it keeps working even when another
+  // script cancels the browser's default wheel action. Listens on window in the capture phase, but only acts
+  // on events inside the table. At the top or bottom edge it does nothing, so the page scrolls as usual.
+  // The event is not stopped, so other listeners (such as idle timers) still receive it.
+  function wireTableScroll() {
+    const wrap = $('.table-wrap');
+    window.addEventListener('wheel', e => {
+      if (!wrap.contains(e.target) || e.ctrlKey || e.shiftKey) return;   // ctrl = zoom, shift = sideways
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;              // sideways swipes stay native
+      const unit = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? wrap.clientHeight : 1;
+      const dy = e.deltaY * unit;
+      const room = dy < 0 ? wrap.scrollTop : wrap.scrollHeight - wrap.clientHeight - wrap.scrollTop;
+      if (room < 1) return;
+      e.preventDefault();                                                // prevents scrolling twice
+      wrap.scrollBy({ top: dy, left: e.deltaX * unit, behavior: 'instant' });
+    }, { capture: true, passive: false });
+  }
+
   /* ---------- Events ---------- */
   function wire() {
+    wireTableScroll();
     $$('.tab').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; renderTabs(); renderTable(); }));
 
-    $('#searchBox').addEventListener('input', e => { state.search = e.target.value; renderTable(); });
-    $('#paymentFilter').addEventListener('change', e => { state.payment = e.target.value; renderTable(); });
+    $('#searchBox').addEventListener('input', e => { state.search = e.target.value; refresh(); });
+    $('#paymentFilter').addEventListener('change', e => { state.payment = e.target.value; refresh(); });
+    $('#monthFilter').addEventListener('change', e => {
+      state.month = e.target.value; state.dateFrom = ''; state.dateTo = '';
+      $('#dateFrom').value = ''; $('#dateTo').value = ''; refresh();
+    });
+    const onDateRangeChange = () => {
+      state.month = ''; $('#monthFilter').value = '';
+      state.dateFrom = $('#dateFrom').value; state.dateTo = $('#dateTo').value;
+      if (state.dateFrom && state.dateTo && state.dateFrom > state.dateTo) {
+        showError('#dateFilterError', 'The start date must be before the end date.'); return;
+      }
+      showError('#dateFilterError', ''); refresh();
+    };
+    $('#dateFrom').addEventListener('change', onDateRangeChange);
+    $('#dateTo').addEventListener('change', onDateRangeChange);
+    $('#clearDateFilter').addEventListener('click', () => {
+      state.month = monthValue; state.dateFrom = ''; state.dateTo = '';
+      $('#monthFilter').value = monthValue; $('#dateFrom').value = ''; $('#dateTo').value = '';
+      showError('#dateFilterError', ''); refresh();
+    });
+
+    $('#txBody').addEventListener('click', e => {
+      const view = e.target.closest('[data-details]');
+      if (view) { e.stopImmediatePropagation(); showTransactionDetails(view.dataset.details); }
+    });
+    $('#closeDetails').addEventListener('click', () => $('#detailsDialog').close());
 
     const pick = row => {
       if (!row) return;

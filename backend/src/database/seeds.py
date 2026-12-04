@@ -1,3 +1,4 @@
+import os
 from src.config import BACKEND_ROOT, get_bool, get_env
 from src.core.security import hash_password
 from src.database.connection import get_conn
@@ -14,7 +15,8 @@ def seed_users(cur) -> None:
     ]
     # Set BB_ADMIN_PASSWORD to provision the first Admin account. Once one
     # exists, Admin accounts can be managed from System Maintenance.
-    admin_password = get_env("BB_ADMIN_PASSWORD", "")
+    # Optional: read directly so an empty value means "no Admin to create" instead of an error.
+    admin_password = os.getenv("BB_ADMIN_PASSWORD", "").strip()
     if admin_password:
         users.append(("Admin", "admin", admin_password))
     for fullname, username, password in users:

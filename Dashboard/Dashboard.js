@@ -1,4 +1,5 @@
 <<<<<<< HEAD
+<<<<<<< HEAD
 // Brews & Blessings Cafe - Dashboard page.
 // Navigation bar, login check and auto-logout come from nav.js (shared with the POS page).
 // Orders are read from the POS page's saved orders; stock and expenses from the 'bb' data.
@@ -210,6 +211,8 @@ function render() {
         ${BBNav.sidebar('dash')}
 
 =======
+=======
+>>>>>>> origin/Dashboard
 (() => {
   "use strict";
 
@@ -302,11 +305,15 @@ function render() {
 
       app.innerHTML = `<div class="shell">
         ${BBNav.sidebar("dash")}
+<<<<<<< HEAD
 >>>>>>> e2a0631917faf5baabf294f7eeed1c64890866a7
+=======
+>>>>>>> origin/Dashboard
         <main>
           <div class="top">
             <h1>Dashboard</h1>
             <div class="meta">
+<<<<<<< HEAD
 <<<<<<< HEAD
               <span>Today: ${new Date().toLocaleDateString('en-US', {
                 month:'short',
@@ -353,6 +360,8 @@ render();
 
 console.log('4. Dashboard initialization finished');
 =======
+=======
+>>>>>>> origin/Dashboard
               <span>Today: ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
               <span class="pill">Logged in: ${esc(me.name)}</span>
               <span class="pill" title="Stock alerts">Stock alerts: ${summary.stockAlerts}</span>
@@ -369,4 +378,7 @@ console.log('4. Dashboard initialization finished');
 
   render();
 })();
+<<<<<<< HEAD
 >>>>>>> e2a0631917faf5baabf294f7eeed1c64890866a7
+=======
+>>>>>>> origin/Dashboard

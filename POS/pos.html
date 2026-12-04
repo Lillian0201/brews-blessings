@@ -1,214 +1,207 @@
 <!DOCTYPE html>
-<<<<<<< HEAD
-<html lang="en">
-
-=======
 <html lang="en" class="page-loading">
->>>>>>> e2a0631917faf5baabf294f7eeed1c64890866a7
+
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Order/POS | Brews & Blessings</title>
-<<<<<<< HEAD
-  <link
-    href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap"
-    rel="stylesheet">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Brews &amp; Blessings POS</title>
   <link rel="stylesheet" href="style.css">
-</head>
-
-=======
-
-  <link
-    href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap"
-    rel="stylesheet">
-
-  <link rel="stylesheet" href="style.css">
-
   <script src="../nav.js" defer></script>
   <script src="../api-client.js" defer></script>
   <script src="../ui-dialogs.js" defer></script>
-  <script src="./images.js" defer></script>
-  <script src="./menu.js" defer></script>
-  <script src="./script.js" defer></script>
 </head>
 
-<script>
-  window.addEventListener("load", function () {
-    document.documentElement.classList.remove("page-loading");
-  });
-</script>
-
->>>>>>> e2a0631917faf5baabf294f7eeed1c64890866a7
 <body>
-  <main>
-    <div class="top">
-      <h1>Order/POS</h1>
-<<<<<<< HEAD
-      <div class="pill">Low-stock: 3</div>
-    </div>
-=======
-<div class="pill" id="lowPill">Stock alerts: 0</div>    </div>
->>>>>>> e2a0631917faf5baabf294f7eeed1c64890866a7
+  <div class="app">
 
-    <div class="grid">
-      <div class="stack">
-        <section class="card">
-          <h2>Products</h2>
-          <div class="chips" id="chips" role="group" aria-label="Product categories"></div>
-          <div class="products" id="products"></div>
+    <main class="main">
+      <!-- POS -->
+      <section id="posView" class="view">
+        <header class="phone-head">
+          <h1 id="phoneTitle">New order</h1>
+          <div class="head-actions"><button class="chip-btn alert-btn" data-open-stock type="button">Stock Alerts <b
+                class="stock-count">0</b></button><button class="chip-btn" data-open-orders type="button">View
+              Orders</button></div>
+        </header>
+        <div class="pos-grid">
+          <div class="menu-col">
+            <div class="menu-head">
+              <h1 class="menu-title">Menu</h1>
+              <div class="head-actions desk-only">
+                <button class="chip-btn alert-btn" data-open-stock type="button">Stock Alerts <b
+                    class="stock-count">0</b></button>
+                <button class="chip-btn" data-open-orders type="button">View Orders <b id="pendingCount">0</b></button>
+              </div>
+            </div>
+            <div id="categories" class="pills"></div>
+            <div id="products" class="products"></div>
+          </div>
+
+          <aside class="order-panel" id="orderPanel">
+            <div class="panel-top">
+              <strong id="orderNumber">Order #0001</strong>
+              <button class="close-sheet" id="closeSheet" type="button" aria-label="Close">×</button>
+            </div>
+            <input id="customerName" class="field" type="text" maxlength="60" placeholder="Customer name"
+              aria-label="Customer name" required>
+            <div class="cart" id="cartItems"></div>
+            <div class="panel-bottom">
+              <div class="discount-box">
+                <div class="row small"><span>Discount</span><strong id="discountPct">0%</strong></div>
+                <p class="note" id="discountNote"></p>
+                <div class="row small">
+                  <label for="discountType">Discount type</label>
+                  <select id="discountType">
+                    <option value="none">None</option>
+                    <option value="senior">Senior Citizen</option>
+                    <option value="pwd">PWD</option>
+                  </select>
+                </div>
+              </div>
+              <div class="row total"><span>Total</span><strong id="totalAmount">₱0</strong></div>
+              <p class="error" id="panelError" role="alert"></p>
+              <button class="btn primary wide" id="payBtn" type="button">Pay now</button>
+            </div>
+          </aside>
+        </div>
+
+        <div class="cart-bar hidden" id="cartBar">
+          <div><span id="cartBarText">—</span><strong id="cartBarTotal">₱0</strong></div>
+          <button class="btn primary wide" id="viewCartBtn" type="button">View cart · Pay ₱0</button>
+        </div>
+      </section>
+
+      <!-- Inventory: placeholder only, the module is not built yet -->
+      <section id="inventoryView" class="view hidden">
+        <header class="inv-head">
+          <h1>Inventory</h1><button class="chip-btn" id="invBack" type="button">Back to POS</button>
+        </header>
+        <p class="hint">Preview only. The Inventory module is not built yet.</p>
+        <div id="inventoryList"></div>
+      </section>
+
+      <!-- View Orders: overlay on top of the POS -->
+      <div id="ordersView" class="orders-overlay hidden">
+        <section class="orders-card" role="dialog" aria-modal="true" aria-labelledby="ordersTitle">
+          <header class="orders-head">
+            <h1 id="ordersTitle">Current orders</h1>
+            <button class="chip-btn" id="backToPos" type="button">Back to POS</button>
+          </header>
+          <div class="orders-tools">
+            <input id="orderSearch" class="field" type="search" placeholder="Search order #, customer, or product...">
+            <label class="date-field">Date: <input id="orderDate" type="date"></label>
+          </div>
+          <div class="pills" id="orderFilters"></div>
+          <div class="orders-table" id="ordersTable"></div>
+          <div class="orders-cards" id="ordersCards"></div>
+          <p class="hint phone-only">Tap an order to view it. Pending orders can be completed or cancelled; Completed
+            and Cancelled are final.</p>
         </section>
-
-        <section class="card">
-          <h2>Current orders</h2>
-          <p class="hint-text">Click an order to view its details or change its status.</p>
-          <div class="orders" id="orders"></div>
-        </section>
       </div>
+    </main>
+  </div>
 
-      <section class="card">
-        <h2>Order form</h2>
-
-        <label for="customer">Customer name</label>
-        <input class="input" id="customer" type="text" maxlength="60" autocomplete="off">
-
-        <div class="row">
-          <div>
-            <label for="ono">Order no.</label>
-            <input class="input locked" id="ono" readonly aria-readonly="true" title="Generated automatically">
-          </div>
-          <div>
-            <label for="dt">Date and Time</label>
-            <input class="input locked" id="dt" readonly aria-readonly="true" title="Generated automatically">
-          </div>
-        </div>
-
-        <label class="items-label">Items</label>
-        <div class="items" id="items"></div>
-
-        <div class="line"><span>Subtotal</span><span id="subtotal">₱0</span></div>
-
-        <div class="line edit">
-          <label class="plain" for="discount">Discount (%)</label>
-          <div class="amt">
-            <small class="hint" id="discHint"></small>
-            <input class="input" id="discount" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0">
-            <span class="unit" aria-hidden="true">%</span>
-          </div>
-        </div>
-
-<<<<<<< HEAD
-=======
-    <div class="line edit note">
-      <label class="plain" for="discNote">Discount note</label>
-      <input class="input" id="discNote" type="text" maxlength="60" list="discOptions"
-        placeholder="e.g. Senior Citizen, PWD" autocomplete="off">
-      <datalist id="discOptions">
-        <option value="Senior Citizen"></option>
-        <option value="PWD"></option>
-        <option value="Promo"></option>
-      </datalist>
-    </div>
-
->>>>>>> e2a0631917faf5baabf294f7eeed1c64890866a7
-    <div class="line total"><span>Total</span><span id="total">₱0</span></div>
-
-    <div class="row">
-      <div>
-        <label for="payment">Payment</label>
-        <input class="input locked" id="payment" value="Cash" readonly aria-readonly="true">
-      </div>
-      <div>
-        <label for="tendered">Amount tendered</label>
-        <div class="money">
-          <span aria-hidden="true">₱</span>
-          <input class="input" id="tendered" type="number" min="0" step="any" inputmode="decimal" placeholder="0">
-        </div>
-      </div>
-    </div>
-
-    <div class="change" id="change">Change: ₱0</div>
-    <p class="msg" id="formMsg" role="alert"></p>
-
-    <div class="actions">
-      <button type="button" class="btn cancel" id="cancelBtn">Cancel order</button>
-      <button type="button" class="btn pay" id="payBtn">Place order/Pay</button>
-    </div>
-    </section>
-    </div>
-  </main>
-
-  <!-- Customize a product -->
-  <dialog class="modal" id="customDialog" aria-labelledby="cName">
-    <div class="modal-body">
+  <!-- Customize drink -->
+  <div class="backdrop hidden" id="customModal">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="customTitle">
       <div class="modal-head">
-        <div class="head-main">
-          <img class="c-img" id="cImg" alt="">
-          <div>
-            <h2 id="cName"></h2>
-            <p class="sub" id="cCat"></p>
-          </div>
-        </div>
-        <button type="button" class="x" data-close aria-label="Close">×</button>
+        <div>
+          <h2 id="customTitle">Drink</h2>
+          <p class="hint" id="customSubtitle"></p>
+        </div><button class="x" data-close="customModal" type="button" aria-label="Close">×</button>
       </div>
-
-      <fieldset>
-        <legend>Size</legend>
-        <div class="opts" id="cSize"></div>
-      </fieldset>
-
-      <fieldset id="cShotsWrap">
-        <legend>Espresso shot</legend>
-        <div class="opts" id="cShots"></div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Sweetness</legend>
-        <div class="opts" id="cSweet"></div>
-      </fieldset>
-
-      <fieldset id="cIceWrap">
-        <legend>Ice</legend>
-        <div class="opts" id="cIce"></div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Other customization / notes</legend>
-        <textarea class="input" id="cNotes" rows="2" maxlength="120" placeholder="e.g. less milk, extra drizzle"></textarea>
-      </fieldset>
-
-      <div class="qty-row">
-        <span>Quantity</span>
-        <div class="stepper">
-          <button type="button" id="cMinus" aria-label="Decrease quantity">−</button>
-          <span id="cQty">1</span>
-          <button type="button" id="cPlus" aria-label="Increase quantity">+</button>
-        </div>
-      </div>
-
+      <div id="customOptions" class="options"></div>
       <div class="modal-foot">
-        <strong id="cTotal">₱0</strong>
-        <button type="button" class="btn pay" id="cAdd">Add to order</button>
+        <div><span class="hint">Item price</span><strong id="customPrice" class="big-teal">₱0</strong></div>
+        <div class="gap"><button class="btn ghost" data-close="customModal" type="button">Cancel</button><button
+            class="btn primary" id="addCustomizedBtn" type="button">Add to order</button></div>
       </div>
-    </div>
-  </dialog>
+    </section>
+  </div>
 
-  <!-- View / update an order -->
-  <dialog class="modal" id="orderDialog" aria-label="Order details">
-    <div class="modal-body" id="oBody"></div>
-  </dialog>
+  <!-- Payment -->
+  <div class="backdrop hidden" id="paymentModal">
+    <section class="modal pay" role="dialog" aria-modal="true" aria-labelledby="payTitle">
+      <div class="pay-left">
+        <h2 id="payTitle">Payment</h2>
+        <p class="label">CUSTOMER</p><strong id="payCustomer">—</strong>
+        <p class="label">ORDER DETAILS</p>
+        <div id="payLines"></div>
+        <div class="row total"><span>Total</span><strong id="payTotal">₱0</strong></div>
+      </div>
+      <div class="pay-right">
+        <button class="close-sheet show" data-close="paymentModal" type="button" aria-label="Close">×</button>
+        <p class="label">PAYMENT METHOD</p>
+        <div class="pills tight"><span class="pill active">Cash</span></div>
+        <div id="cashArea">
+          <input id="payAmount" class="amount" inputmode="decimal" autocomplete="off" placeholder="₱0"
+            aria-label="Cash received">
+          <div class="quick" id="quickCash">
+            <button type="button" data-quick="100">₱100</button><button type="button" data-quick="200">₱200</button>
+            <button type="button" data-quick="500">₱500</button><button type="button" data-quick="1000"
+              class="q1000">₱1,000</button>
+          </div>
+          <div class="numpad" id="numpad">
+            <button type="button">1</button><button type="button">2</button><button type="button">3</button>
+            <button type="button">4</button><button type="button">5</button><button type="button">6</button>
+            <button type="button">7</button><button type="button">8</button><button type="button">9</button>
+            <button type="button">.</button><button type="button">0</button><button type="button" data-back>⌫</button>
+          </div>
+          <div class="row change"><span>Change</span><strong id="payChange">₱0</strong></div>
+        </div>
+        <div class="pay-actions">
+          <button class="btn" data-close="paymentModal" type="button">Cancel</button>
+          <button class="btn primary" id="confirmPayBtn" type="button">Pay now</button>
+        </div>
+      </div>
+    </section>
+  </div>
 
-<<<<<<< HEAD
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <!-- Details / receipt -->
+  <div class="backdrop hidden" id="detailsModal">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="detailsTitle">
+      <div class="modal-head">
+        <h2 id="detailsTitle">Order</h2><button class="x" data-close="detailsModal" type="button"
+          aria-label="Close">×</button>
+      </div>
+      <div id="detailsContent"></div>
+      <div class="modal-foot end"><button class="btn primary" data-close="detailsModal" type="button">Close</button>
+      </div>
+    </section>
+  </div>
 
-  <link rel="stylesheet" href="./style.css">
+  <!-- Stock alerts -->
+  <div class="backdrop hidden" id="stockModal">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="stockTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="stockTitle">Stock alerts</h2>
+          <p class="hint">Sample list only. Not yet connected to Inventory.</p>
+        </div><button class="x" data-close="stockModal" type="button" aria-label="Close">×</button>
+      </div>
+      <div id="stockList"></div>
+      <div class="modal-foot end"><button class="btn primary" data-close="stockModal" type="button">Close</button></div>
+    </section>
+  </div>
 
-<script src="../nav.js" defer></script>
-<script src="./images.js" defer></script>
-<script src="./menu.js" defer></script>
-<script src="./script.js" defer></script>
+  <!-- Confirmation (inside the POS, replaces the browser pop-up) -->
+  <div class="backdrop hidden" id="confirmModal">
+    <section class="modal confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle"
+      aria-describedby="confirmText">
+      <h2 id="confirmTitle">Confirm</h2>
+      <p id="confirmText"></p>
+      <div class="confirm-actions">
+        <button class="btn" id="confirmNo" data-close="confirmModal" type="button">Go back</button>
+        <button class="btn primary" id="confirmYes" type="button">Yes</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="menu.js"></script>
+  <script src="images.js"></script>
+  <script src="script.js"></script>
+  <script>window.addEventListener("load", function () { document.documentElement.classList.remove("page-loading"); });</script>
 </body>
-=======
-  <div class="toast" id="toast" popover="manual" role="status" aria-live="polite"></div>
->>>>>>> e2a0631917faf5baabf294f7eeed1c64890866a7
 
 </html>

@@ -1,19 +1,21 @@
-// Admin maintenance: products and users are saved in the database through the API.
+// Settings: products, discount types, users & roles, backup.
+// Products and users use the API; discount types use /discounts (needs a matching endpoint).
 (function () {
   'use strict';
 
-  // Mount navigation sidebar
   const me = BBNav.mount('settings');
   if (!me) return;
 
   const API = BBAPI.base;
-  const CATEGORIES = ['Coffee', 'Non-Coffee', 'Refreshers'];
-
+  const CATEGORIES = ['Coffee', 'Hot', 'Non-Coffee', 'Refreshers'];
+  // "Hot" lists the same products as Coffee (plus any product saved under Hot)
+  const inCat = (p, c) => c === 'All' || p.category === c || (c === 'Hot' && p.category === 'Coffee');
   const $ = id => document.getElementById(id);
-  const money = n => '\u20B1' + (+n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const money = n => '₱' + (+n).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const LOCKED = ['senior citizen', 'pwd'];                 // fixed at 20%, can't be changed
+  const isLocked = d => LOCKED.includes(String(d.name).toLowerCase());
 
-  // ---------- API ----------
   async function api(method, path, body) {
     let res;
     try {
@@ -32,242 +34,281 @@
   }
 
   // ---------- State ----------
-  let products = [];
-  let users = [];
-  let loadError = '';
-  const state = { tab: 'products', category: 'All', search: '' };
+  let products = [], users = [], discounts = [];
+  const errors = { products: '', users: '', discounts: '' };
+  const state = { category: 'All', search: '', sel: { product: null, discount: null, user: null } };
 
+  async function load(key, path) {
+    try { const d = await api('GET', path); errors[key] = ''; return d; }
+    catch (err) { errors[key] = err.message; return []; }
+  }
   async function loadAll() {
-    try {
-      [products, users] = await Promise.all([api('GET', '/products'), api('GET', '/users')]);
-      loadError = '';
-    } catch (err) {
-      loadError = err.message;
-    }
+    [products, users, discounts] = await Promise.all([load('products', '/products'), load('users', '/users'), load('discounts', '/discounts')]);
     renderAll();
   }
 
-  // ---------- Tabs ----------
-  const CARDS = { products: 'cardProducts', users: 'cardUsers', backups: 'cardBackups' };
-
-  function renderTabs() {
-    document.querySelectorAll('.pills > .pill').forEach(p => p.classList.toggle('active', p.dataset.tab === state.tab));
-    Object.entries(CARDS).forEach(([tab, id]) => { $(id).hidden = tab !== state.tab; });
+  // ---------- Modal helper ----------
+  // Closing only hides the modal and keeps what the user typed (a draft per form + record).
+  // The draft is dropped after a successful save or when the user presses "Clear form".
+  let openWrap = null, lastFocus = null;
+  function formModal(wrapId, formId) {
+    const wrap = $(wrapId), form = $(formId), drafts = {};
+    let key = null;
+    const snapshot = () => [...form.elements].filter(e => e.id).map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value]);
+    const restore = snap => snap.forEach(([id, v]) => { const e = $(id); if (e.type === 'checkbox') e.checked = v; else e.value = v; });
+    function hide() {
+      if (wrap.hidden) return;
+      drafts[key] = snapshot();
+      wrap.hidden = true; openWrap = null;
+      document.body.style.overflow = '';
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+    let down = false;
+    wrap.addEventListener('mousedown', e => { down = e.target === wrap; });
+    wrap.addEventListener('touchstart', e => { down = e.target === wrap; }, { passive: true });
+    wrap.addEventListener('click', e => { if (e.target === wrap && down) hide(); down = false; });
+    wrap.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', hide));
+    return {
+      wrap, form, hide,
+      // k = draft key ('add' or 'edit:<id>'); fill = sets the starting values when there's no draft
+      open(k, fill, focusId) {
+        key = k;
+        form.reset();
+        form.querySelectorAll('.form-error').forEach(e => { e.hidden = true; });
+        if (drafts[k]) restore(drafts[k]); else fill();
+        lastFocus = document.activeElement;
+        wrap.hidden = false; openWrap = wrap;
+        document.body.style.overflow = 'hidden';
+        setTimeout(() => { if (!wrap.contains(document.activeElement)) $(focusId).focus(); }, 30);
+      },
+      clear(fill) { form.reset(); fill(); form.querySelectorAll('.form-error').forEach(e => { e.hidden = true; }); },
+      saved() { delete drafts[key]; wrap.hidden = true; openWrap = null; document.body.style.overflow = ''; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+    };
   }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && openWrap) openWrap.querySelector('[data-close]').click();
+  });
+  const showError = (id, msg) => { const el = $(id); el.textContent = msg || ''; el.hidden = !msg; };
 
-  document.querySelector('.pills').addEventListener('click', e => {
-    const pill = e.target.closest('.pill');
-    if (!pill) return;
-    state.tab = pill.dataset.tab;
-    renderTabs();
+  // ---------- Tabs ----------
+  document.querySelector('.chips').addEventListener('click', e => {
+    const ch = e.target.closest('.chip[data-tab]');
+    if (!ch) return;
+    document.querySelectorAll('.chips .chip').forEach(c => c.classList.toggle('on', c === ch));
+    $('panels').dataset.show = ch.dataset.tab;
   });
 
   // ---------- Products ----------
-  function renderChips() {
-    const counts = { All: products.length };
-    CATEGORIES.forEach(c => { counts[c] = products.filter(p => p.category === c).length; });
-    $('catChips').innerHTML = ['All', ...CATEGORIES].map(c =>
-      `<button type="button" class="pill${c === state.category ? ' active' : ''}" data-cat="${c}">${c}<span class="count">${counts[c]}</span></button>`
-    ).join('');
-  }
+  const byId = (list, id) => list.find(x => String(x.id) === String(id));
 
   function renderProducts() {
-    renderChips();
+    const counts = { All: products.length };
+    CATEGORIES.forEach(c => { counts[c] = products.filter(p => inCat(p, c)).length; });
+    $('catChips').innerHTML = ['All', ...CATEGORIES].map(c =>
+      `<button type="button" class="chip${c === state.category ? ' on' : ''}" data-cat="${c}">${c}<span class="count">${counts[c]}</span></button>`).join('');
+
     const q = state.search.trim().toLowerCase();
-    const rows = products.filter(p =>
-      (state.category === 'All' || p.category === state.category) && (!q || p.name.toLowerCase().includes(q)));
+    const rows = products.filter(p => inCat(p, state.category) && (!q || p.name.toLowerCase().includes(q)));
+    if (state.sel.product != null && !rows.some(p => String(p.id) === String(state.sel.product))) state.sel.product = null;
 
-    $('productsTableBody').innerHTML = rows.map(p => `
-      <tr>
-        <td><strong>${esc(p.name)}</strong></td>
-        <td>${esc(p.category)}</td>
-        <td>${money(p.price)} / ${money(p.grandeurPrice ?? p.price)} / ${p.hotPrice == null ? '—' : money(p.hotPrice)}</td>
-        <td>${money(p.packagingCost)}</td>
-        <td><span class="${p.available ? 'badge-yes' : 'badge-no'}">${p.available ? 'Yes' : 'No'}</span></td>
-        <td class="action-links">
-          <button type="button" data-edit="${p.id}">Edit</button> |
-          <button type="button" data-delete="${p.id}">Delete</button>
-        </td>
-      </tr>`).join('');
-
-    const empty = $('productsEmpty');
-    empty.hidden = !loadError && rows.length > 0;
-    empty.textContent = loadError || (products.length ? 'No products match your search.' : 'No products yet. Click + Add Product.');
+    $('productsBody').innerHTML = errors.products
+      ? `<tr><td class="empty" colspan="5">${esc(errors.products)}</td></tr>`
+      : rows.length ? rows.map(p => `
+        <tr data-id="${esc(p.id)}" class="${String(p.id) === String(state.sel.product) ? 'sel' : ''}${p.available ? '' : ' off'}">
+          <td class="c-name">${esc(p.name)}${p.available ? '' : ' <span class="badge b-cancel">Unavailable</span>'}</td>
+          <td class="c-sub">${esc(p.category)}</td>
+          <td class="c-main">${money(p.price)}</td>
+          <td class="hide-md">${money(p.grandeurPrice ?? p.price)}</td>
+          <td class="hide-md">${p.hotPrice == null ? '—' : money(p.hotPrice)}</td>
+        </tr>`).join('')
+        : `<tr><td class="empty" colspan="5">${products.length ? 'No products match your search.' : 'No products yet. Click + Add product.'}</td></tr>`;
+    const has = state.sel.product != null;
+    $('editProductBtn').disabled = $('deleteProductBtn').disabled = !has;
   }
 
   $('catChips').addEventListener('click', e => {
-    const b = e.target.closest('[data-cat]');
-    if (!b) return;
-    state.category = b.dataset.cat;
-    renderProducts();
+    const b = e.target.closest('[data-cat]'); if (!b) return;
+    state.category = b.dataset.cat; renderProducts();
   });
   $('productSearch').addEventListener('input', e => { state.search = e.target.value; renderProducts(); });
-
-  $('productsTableBody').addEventListener('click', async e => {
-    const edit = e.target.closest('[data-edit]');
-    const del = e.target.closest('[data-delete]');
-    if (edit) openProductModal(products.find(p => String(p.id) === edit.dataset.edit));
-    if (del) await deleteProduct(products.find(p => String(p.id) === del.dataset.delete));
+  $('productsBody').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    state.sel.product = tr.dataset.id; renderProducts();
   });
 
-  async function deleteProduct(p) {
-    if (!p) return;
-    if (!await BBDialog.confirm(
-      'Delete product?',
-      `Delete ${p.name}? If it already has sales or stock, it will be marked Unavailable instead.`,
-      { okText: 'Delete', danger: true }
-    )) return;
-    try {
-      const res = await api('DELETE', `/products/${p.id}`);
-      await loadAll();
-      if (!res.deleted) {
-        await BBDialog.notify(
-          'Product unavailable',
-          `${p.name} has sales or stock records, so it was marked Unavailable instead of deleted.`
-        );
-      }
-    } catch (err) {
-      await BBDialog.notify('Delete failed', err.message);
-    }
-  }
-
-  // ---------- Product modal (add + edit) ----------
-  const prodModal = $('productModal');
+  // Product modal (shared by Add and Edit)
+  const pm = formModal('productModal', 'productForm');
   let editingProduct = null;
-
-  function showError(id, msg) { const el = $(id); el.textContent = msg || ''; el.hidden = !msg; }
-
-  function openProductModal(product) {
-    editingProduct = product || null;
-    $('productForm').reset();
-    showError('prodError', '');
-    $('prodModalTitle').textContent = product ? 'Edit Product' : 'Add Product';
-    $('prodSubmit').textContent = product ? 'Save' : 'Add';
-    if (product) {
-      $('prodName').value = product.name;
-      $('prodCategory').value = product.category;
-      $('prodPrice').value = product.price;
-      $('prodGrandeurPrice').value = product.grandeurPrice ?? product.price;
-      $('prodHotPrice').value = product.hotPrice ?? '';
-      $('prodPkg').value = product.packagingCost;
-      $('prodAvailable').checked = product.available;
-    }
-    prodModal.classList.add('active');
-    $('prodName').focus();
+  const blankProduct = () => { $('prodCategory').value = 'Coffee'; $('prodAvail').checked = true; };
+  const fillProduct = p => () => {
+    $('prodName').value = p.name; $('prodCategory').value = p.category; $('prodPrice').value = p.price;
+    $('prodGrandeur').value = p.grandeurPrice ?? p.price; $('prodHot').value = p.hotPrice ?? '';
+    $('prodPkg').value = p.packagingCost; $('prodAvail').checked = p.available;
+  };
+  function openProduct(p) {
+    editingProduct = p || null;
+    $('prodTitle').textContent = p ? 'Edit Product' : 'Add Product';
+    $('prodSubmit').textContent = p ? 'Save' : 'Add';
+    pm.open(p ? 'edit:' + p.id : 'add', p ? fillProduct(p) : blankProduct, 'prodName');
   }
+  $('addProductBtn').addEventListener('click', () => openProduct(null));
+  $('editProductBtn').addEventListener('click', () => { const p = byId(products, state.sel.product); if (p) openProduct(p); });
+  pm.wrap.querySelector('[data-clear]').addEventListener('click', () => pm.clear(editingProduct ? fillProduct(editingProduct) : blankProduct));
 
-  $('btnAddProduct').addEventListener('click', () => openProductModal(null));
-  $('cancelProductBtn').addEventListener('click', () => prodModal.classList.remove('active'));
-
-  $('productForm').addEventListener('submit', async e => {
+  pm.form.addEventListener('submit', async e => {
     e.preventDefault();
-    const body = {
-      name: $('prodName').value.trim(),
-      category: $('prodCategory').value,
-      price: $('prodPrice').value,
-      grandeurPrice: $('prodGrandeurPrice').value,
-      hotPrice: $('prodHotPrice').value || null,
-      packagingCost: $('prodPkg').value,
-      available: $('prodAvailable').checked
-    };
+    const name = $('prodName').value.trim();
+    const price = $('prodPrice').value, gr = $('prodGrandeur').value, pkg = $('prodPkg').value;
+    if (!name) return showError('prodError', 'Enter the product name.');
+    if (price === '' || +price < 0) return showError('prodError', 'Enter the Classic price.');
+    if (gr === '' || +gr < 0) return showError('prodError', 'Enter the Grandeur price.');
+    if (pkg === '' || +pkg < 0) return showError('prodError', 'Enter the packaging cost.');
+    showError('prodError', '');
+    const body = { name, category: $('prodCategory').value, price, grandeurPrice: gr, hotPrice: $('prodHot').value || null, packagingCost: pkg, available: $('prodAvail').checked };
     $('prodSubmit').disabled = true;
     try {
       if (editingProduct) await api('PUT', `/products/${editingProduct.id}`, body);
       else await api('POST', '/products', body);
-      prodModal.classList.remove('active');
+      pm.saved();
       await loadAll();
-    } catch (err) {
-      showError('prodError', err.message);
-    } finally {
-      $('prodSubmit').disabled = false;
-    }
+    } catch (err) { showError('prodError', err.message); }   // draft stays
+    finally { $('prodSubmit').disabled = false; }
+  });
+
+  $('deleteProductBtn').addEventListener('click', async () => {
+    const p = byId(products, state.sel.product); if (!p) return;
+    if (!await BBDialog.confirm('Delete product?', `Delete ${p.name}? If it already has sales or stock, it will be marked Unavailable instead.`, { okText: 'Delete', danger: true })) return;
+    try {
+      const res = await api('DELETE', `/products/${p.id}`);
+      state.sel.product = null;
+      await loadAll();
+      if (!res.deleted) await BBDialog.notify('Product unavailable', `${p.name} has sales or stock records, so it was marked Unavailable instead of deleted.`);
+    } catch (err) { await BBDialog.notify('Delete failed', err.message); }
+  });
+
+  // ---------- Discounts ----------
+  function renderDiscounts() {
+    if (state.sel.discount != null && !byId(discounts, state.sel.discount)) state.sel.discount = null;
+    $('discountsBody').innerHTML = errors.discounts
+      ? `<tr><td class="empty" colspan="3">${esc(errors.discounts)}</td></tr>`
+      : discounts.length ? discounts.map(d => `
+        <tr data-id="${esc(d.id)}" class="${String(d.id) === String(state.sel.discount) ? 'sel' : ''}">
+          <td class="c-name">${esc(d.name)}</td>
+          <td class="c-main">${esc(+d.percent)}%</td>
+          <td class="c-sub"><span class="badge ${d.mode === 'Fixed' ? 'b-done' : 'b-pending'}">${esc(d.mode)}</span></td>
+        </tr>`).join('')
+        : '<tr><td class="empty" colspan="3">No discount types yet.</td></tr>';
+    const d = byId(discounts, state.sel.discount);
+    const locked = d && isLocked(d);
+    $('editDiscountBtn').disabled = $('deleteDiscountBtn').disabled = !d || locked;
+    $('editDiscountBtn').title = $('deleteDiscountBtn').title = locked ? 'Fixed at 20%. Can’t be changed.' : '';
+  }
+  $('discountsBody').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    state.sel.discount = tr.dataset.id; renderDiscounts();
+  });
+
+  const dm = formModal('discountModal', 'discountForm');
+  let editingDisc = null;
+  const blankDisc = () => { $('discMode').value = 'Manual'; };
+  const fillDisc = d => () => { $('discName').value = d.name; $('discPercent').value = d.percent; $('discMode').value = d.mode; };
+  function openDiscount(d) {
+    editingDisc = d || null;
+    $('discTitle').textContent = d ? 'Edit Discount' : 'Add Discount';
+    $('discSubmit').textContent = d ? 'Save' : 'Add';
+    dm.open(d ? 'edit:' + d.id : 'add', d ? fillDisc(d) : blankDisc, 'discName');
+  }
+  $('addDiscountBtn').addEventListener('click', () => openDiscount(null));
+  $('editDiscountBtn').addEventListener('click', () => { const d = byId(discounts, state.sel.discount); if (d && !isLocked(d)) openDiscount(d); });
+  dm.wrap.querySelector('[data-clear]').addEventListener('click', () => dm.clear(editingDisc ? fillDisc(editingDisc) : blankDisc));
+
+  dm.form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('discName').value.trim(), percent = $('discPercent').value;
+    if (!name) return showError('discError', 'Enter the discount name.');
+    if (LOCKED.includes(name.toLowerCase())) return showError('discError', `${name} is already a fixed 20% discount.`);
+    if (discounts.some(d => d.name.toLowerCase() === name.toLowerCase() && (!editingDisc || String(d.id) !== String(editingDisc.id)))) return showError('discError', `"${name}" already exists.`);
+    if (percent === '' || +percent <= 0 || +percent > 100) return showError('discError', 'Percent must be between 0 and 100.');
+    showError('discError', '');
+    const body = { name, percent: +percent, mode: $('discMode').value };
+    $('discSubmit').disabled = true;
+    try {
+      if (editingDisc) await api('PUT', `/discounts/${editingDisc.id}`, body);
+      else await api('POST', '/discounts', body);
+      dm.saved();
+      await loadAll();
+    } catch (err) { showError('discError', err.message); }
+    finally { $('discSubmit').disabled = false; }
+  });
+
+  $('deleteDiscountBtn').addEventListener('click', async () => {
+    const d = byId(discounts, state.sel.discount); if (!d || isLocked(d)) return;
+    if (!await BBDialog.confirm('Delete discount?', `Delete the ${d.name} discount?`, { okText: 'Delete', danger: true })) return;
+    try { await api('DELETE', `/discounts/${d.id}`); state.sel.discount = null; await loadAll(); }
+    catch (err) { await BBDialog.notify('Delete failed', err.message); }
   });
 
   // ---------- Users ----------
   function renderUsers() {
-    $('usersTableBody').innerHTML = users.map(u => `
-      <tr>
-        <td><strong>${esc(u.name)}</strong></td>
-        <td>${esc(u.username)}</td>
-        <td>${esc(u.role)}</td>
-        <td><span class="${u.active ? 'badge-yes' : 'badge-no'}">${u.active ? 'Yes' : 'No'}</span></td>
-        <td class="action-links"><button type="button" data-toggle="${u.id}">${u.active ? 'Deactivate' : 'Activate'}</button></td>
-      </tr>`).join('');
-    const empty = $('usersEmpty');
-    empty.hidden = !loadError && users.length > 0;
-    empty.textContent = loadError || 'No users yet.';
+    if (state.sel.user != null && !byId(users, state.sel.user)) state.sel.user = null;
+    $('usersBody').innerHTML = errors.users
+      ? `<tr><td class="empty" colspan="4">${esc(errors.users)}</td></tr>`
+      : users.length ? users.map(u => `
+        <tr data-id="${esc(u.id)}" class="${String(u.id) === String(state.sel.user) ? 'sel' : ''}">
+          <td class="c-name">${esc(u.name)}</td>
+          <td class="c-sub">${esc(u.username)}</td>
+          <td class="c-main">${esc(u.role)}</td>
+          <td class="c-extra"><span class="badge ${u.active ? 'b-done' : 'b-cancel'}">${u.active ? 'Active' : 'Inactive'}</span></td>
+        </tr>`).join('')
+        : '<tr><td class="empty" colspan="4">No users yet.</td></tr>';
+    const u = byId(users, state.sel.user);
+    $('toggleUserBtn').disabled = !u;
+    $('toggleUserBtn').textContent = u && !u.active ? 'Activate' : 'Deactivate';
   }
-
-  $('usersTableBody').addEventListener('click', async e => {
-    const b = e.target.closest('[data-toggle]');
-    if (!b) return;
-    const u = users.find(x => String(x.id) === b.dataset.toggle);
-    if (!u) return;
-    if (u.active && !await BBDialog.confirm(
-      'Deactivate user?',
-      `Deactivate ${u.name}? They won't be able to log in.`,
-      { okText: 'Deactivate' }
-    )) return;
-    try {
-      await api('PUT', `/users/${u.id}`, { active: !u.active });
-      await loadAll();
-    } catch (err) {
-      await BBDialog.notify('User update failed', err.message);
-    }
+  $('usersBody').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    state.sel.user = tr.dataset.id; renderUsers();
+  });
+  $('toggleUserBtn').addEventListener('click', async () => {
+    const u = byId(users, state.sel.user); if (!u) return;
+    if (u.active && !await BBDialog.confirm('Deactivate user?', `Deactivate ${u.name}? They won't be able to log in.`, { okText: 'Deactivate' })) return;
+    try { await api('PUT', `/users/${u.id}`, { active: !u.active }); await loadAll(); }
+    catch (err) { await BBDialog.notify('User update failed', err.message); }
   });
 
-  // ---------- User modal ----------
-  const userModal = $('userModal');
-
-  $('btnAddUser').addEventListener('click', () => {
-    $('userForm').reset();
-    showError('userError', '');
-    userModal.classList.add('active');
-    $('userName').focus();
-  });
-  $('cancelUserBtn').addEventListener('click', () => userModal.classList.remove('active'));
-
-  $('userForm').addEventListener('submit', async e => {
+  const um = formModal('userModal', 'userForm');
+  const blankUser = () => { $('userRole').value = 'Barista'; };
+  $('addUserBtn').addEventListener('click', () => um.open('add', blankUser, 'userName'));
+  um.wrap.querySelector('[data-clear]').addEventListener('click', () => um.clear(blankUser));
+  um.form.addEventListener('submit', async e => {
     e.preventDefault();
+    const name = $('userName').value.trim(), username = $('userUsername').value.trim(), password = $('userPassword').value;
+    if (!name) return showError('userError', 'Enter the full name.');
+    if (!username) return showError('userError', 'Enter a username.');
+    if (password.length < 6) return showError('userError', 'Password must be at least 6 characters.');
+    showError('userError', '');
     $('userSubmit').disabled = true;
     try {
-      await api('POST', '/users', {
-        name: $('userName').value.trim(),
-        username: $('userUsername').value.trim(),
-        role: $('userRole').value,
-        password: $('userPassword').value
-      });
-      userModal.classList.remove('active');
+      await api('POST', '/users', { name, username, role: $('userRole').value, password });
+      um.saved();
       await loadAll();
-    } catch (err) {
-      showError('userError', err.message);
-    } finally {
-      $('userSubmit').disabled = false;
-    }
+    } catch (err) { showError('userError', err.message); }
+    finally { $('userSubmit').disabled = false; }
   });
 
-  // ---------- Backup action ----------
-  const btnBackup = $('btnBackupNow');
-  const backupStatus = $('backupStatusText');
-  btnBackup.addEventListener('click', async () => {
+  // ---------- Backup ----------
+  $('backupBtn').addEventListener('click', async () => {
     const now = new Date();
-    const dateStr = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    backupStatus.textContent = `Last Backup: ${dateStr}`;
-
-    // Generate JSON download (products and users as loaded from the database)
-    const backupData = { timestamp: now.toISOString(), products, users };
-    const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+    $('backupStatus').textContent = 'Last backup: ' + now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const blob = new Blob([JSON.stringify({ timestamp: now.toISOString(), products, users, discounts }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
-    a.download = `brews_blessings_backup_${now.toISOString().slice(0, 10)}.json`;
-    a.click();
+    a.href = url; a.download = `brews_blessings_backup_${now.toISOString().slice(0, 10)}.json`; a.click();
     URL.revokeObjectURL(url);
     await BBDialog.notify('Backup complete', 'Backup generated and downloaded successfully!');
   });
 
-  // ---------- Start ----------
-  function renderAll() { renderTabs(); renderProducts(); renderUsers(); }
+  function renderAll() { renderProducts(); renderDiscounts(); renderUsers(); }
   renderAll();
   loadAll();
 })();

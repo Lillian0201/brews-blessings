@@ -1,4 +1,4 @@
-// Expense and Product Costing Logic
+// Expense and Product Costing Logic (new UI: modals for Add Expense / Add Product Costing)
 (function () {
   'use strict';
 
@@ -6,10 +6,12 @@
   const me = BBNav.mount('exp');
   if (!me) return;
 
-  const money = n => '\u20B1' + (+n).toLocaleString('en-US', {
+  const money = n => '₱' + (+n).toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   });
+  const num = v => parseFloat(String(v).replace(/[^0-9.]/g, '')) || 0;
+  const $ = id => document.getElementById(id);
 
   // ---------- EXPENSE TRACKING (saved in the database through the API) ----------
   const API = BBAPI.base;
@@ -33,26 +35,92 @@
     return data;
   }
 
+  // ---------- MODAL HELPERS ----------
+  // Closing a modal only hides it. Inputs stay in the DOM, so nothing the user typed is lost
+  // when they click outside, press Esc, or press Close. Data is cleared only after a successful
+  // save or when the user presses "Clear form".
+  let openModal = null;
+  let lastFocus = null;
+
+  function showModal(wrap, focusId) {
+    lastFocus = document.activeElement;
+    wrap.hidden = false;
+    openModal = wrap;
+    document.body.style.overflow = 'hidden';
+    const f = $(focusId);
+    if (f) setTimeout(() => { if (!wrap.contains(document.activeElement)) f.focus(); }, 30);
+  }
+  function hideModal(wrap) {
+    wrap.hidden = true;
+    if (openModal === wrap) openModal = null;
+    document.body.style.overflow = '';
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  document.querySelectorAll('.modal-wrap').forEach(wrap => {
+    // Close on outside click — but only if the press AND release both happened on the backdrop,
+    // so selecting text inside an input and releasing outside doesn't close it.
+    let downOnBackdrop = false;
+    wrap.addEventListener('mousedown', e => { downOnBackdrop = e.target === wrap; });
+    wrap.addEventListener('touchstart', e => { downOnBackdrop = e.target === wrap; }, { passive: true });
+    wrap.addEventListener('click', e => {
+      if (e.target === wrap && downOnBackdrop) hideModal(wrap);
+      downOnBackdrop = false;
+    });
+    wrap.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => hideModal(wrap)));
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && openModal) hideModal(openModal);
+  });
+
+  function showError(el, msg) { el.textContent = msg; el.hidden = !msg; }
+
+  // ---------- EXPENSES ----------
   let expenses = [];
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const shortDate = iso => { const p = String(iso).split('-'); return p.length === 3 ? `${MONTHS[+p[1] - 1] || p[1]} ${+p[2]}` : iso; };
+  const localISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-  const shortDate = iso => { const p = String(iso).split('-'); return p.length === 3 ? `${p[1]}/${p[2]}` : iso; };
+  const monthFilter = $('monthFilter');
+  monthFilter.value = localISO(new Date()).slice(0, 7);   // local month, not UTC
 
-  function renderExpenses(message) {
-    const tbody = document.getElementById('expenseTableBody');
-    if (message) {
-      tbody.innerHTML = `<tr><td colspan="4">${esc(message)}</td></tr>`;
+  let loadError = '';
+
+  function filtered() {
+    const m = monthFilter.value;
+    return expenses
+      .filter(e => !m || String(e.date).startsWith(m))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }
+
+  function renderKpis(list) {
+    const total = list.reduce((s, e) => s + (+e.amount || 0), 0);
+    $('kpiTotal').textContent = money(total);
+    $('kpiTotalSub').textContent = list.length ? `${list.length} entr${list.length === 1 ? 'y' : 'ies'}` : 'No entries';
+    // Ingredient cost = expenses recorded under Supplies
+    const ing = list.filter(e => e.type === 'Supplies').reduce((s, e) => s + (+e.amount || 0), 0);
+    $('kpiIng').textContent = money(ing);
+    $('kpiIngSub').textContent = total ? `${Math.round(ing / total * 100)}% of expenses` : '\u00A0';
+  }
+
+  function renderExpenses() {
+    const tbody = $('expenseTableBody');
+    if (loadError) {
+      tbody.innerHTML = `<tr><td class="empty" colspan="4">${esc(loadError)}</td></tr>`;
+      renderKpis([]);
       return;
     }
-    if (!expenses.length) {
-      tbody.innerHTML = '<tr><td colspan="4">No expenses recorded yet.</td></tr>';
+    const list = filtered();
+    renderKpis(list);
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td class="empty" colspan="4">${expenses.length ? 'No expenses for this month.' : 'No expenses recorded yet.'}</td></tr>`;
       return;
     }
-    tbody.innerHTML = expenses.map(item => `
+    tbody.innerHTML = list.map(item => `
       <tr>
-        <td>${esc(shortDate(item.date))}</td>
-        <td>${esc(item.type)}</td>
-        <td>${esc(item.description)}</td>
-        <td class="text-right">${money(item.amount)}</td>
+        <td class="c-date">${esc(shortDate(item.date))}</td>
+        <td class="c-type">${esc(item.type)}</td>
+        <td class="c-desc">${esc(item.description)}</td>
+        <td class="c-amt text-right">${money(item.amount)}</td>
       </tr>
     `).join('');
   }
@@ -60,36 +128,50 @@
   async function loadExpenses() {
     try {
       expenses = await api('GET', '/expenses');
-      renderExpenses();
+      loadError = '';
     } catch (err) {
-      renderExpenses(err.message);
+      loadError = err.message;
     }
+    renderExpenses();
   }
+  monthFilter.addEventListener('change', renderExpenses);
 
-  const expDateInput = document.getElementById('expDate');
-  if (expDateInput) {
-    const d = new Date();
-    // local date, not UTC, so the default isn't off by a day early in the morning
-    expDateInput.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
+  // --- Add Expense modal ---
+  const expenseModal = $('expenseModal');
+  const expenseForm = $('expenseForm');
+  const expDateInput = $('expDate');
+  expDateInput.value = localISO(new Date());
 
-  const expenseForm = document.getElementById('expenseForm');
+  $('openExpenseBtn').addEventListener('click', () => showModal(expenseModal, 'expAmount'));
+  $('clearExpenseBtn').addEventListener('click', () => {
+    expenseForm.reset();
+    expDateInput.value = localISO(new Date());
+    showError($('expenseError'), '');
+  });
+
   expenseForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const amount = $('expAmount').value;
+    const description = $('expDesc').value.trim();
+    const date = expDateInput.value;
+    if (!(+amount > 0)) return showError($('expenseError'), 'Enter an amount greater than 0.');
+    if (!description) return showError($('expenseError'), 'Enter a description.');
+    if (!date) return showError($('expenseError'), 'Pick a date.');
+    showError($('expenseError'), '');
+
     const saveBtn = expenseForm.querySelector('button[type="submit"]');
     saveBtn.disabled = true;
     try {
-      await api('POST', '/expenses', {
-        type: document.getElementById('expType').value,
-        amount: document.getElementById('expAmount').value,
-        description: document.getElementById('expDesc').value.trim(),
-        date: document.getElementById('expDate').value
-      });
-      document.getElementById('expAmount').value = '';
-      document.getElementById('expDesc').value = '';
+      await api('POST', '/expenses', { type: $('expType').value, amount, description, date });
+      // Saved successfully -> NOW it's safe to clear the draft.
+      $('expAmount').value = '';
+      $('expDesc').value = '';
+      hideModal(expenseModal);
+      if (date.slice(0, 7) !== monthFilter.value) monthFilter.value = date.slice(0, 7); // show the new row
       await loadExpenses();
     } catch (err) {
-      await BBDialog.notify('Expense save failed', err.message);
+      // Keep everything the user typed; just tell them what went wrong.
+      showError($('expenseError'), err.message);
     } finally {
       saveBtn.disabled = false;
     }
@@ -398,87 +480,167 @@
     }
   };
 
-  // Populate Product Dropdown with all items organized by category
-  const productSelect = document.getElementById('productSelect');
-  const categories = ['Coffee', 'Non-Coffee', 'Refreshers'];
-
-  function populateProductDropdown() {
-    productSelect.innerHTML = '';
-    categories.forEach(cat => {
-      const optgroup = document.createElement('optgroup');
-      optgroup.label = cat === 'Coffee' ? '☕ Coffee' : cat === 'Non-Coffee' ? '🥛 Non-Coffee' : '🍹 Refreshers';
-
-      Object.keys(recipes).forEach(name => {
-        if (recipes[name].category === cat) {
-          const opt = document.createElement('option');
-          opt.value = name;
-          opt.textContent = `${name} (\u20B1${recipes[name].sellingPrice})`;
-          optgroup.appendChild(opt);
-        }
-      });
-
-      productSelect.appendChild(optgroup);
-    });
-
-    // Default to Caramel Latte
-    productSelect.value = 'Caramel Latte';
+  // Costing edits / new products are kept in this browser
+  // (there is no costing endpoint on the server yet).
+  const CUSTOM_KEY = 'bb_custom_recipes';
+  try {
+    Object.assign(recipes, JSON.parse(localStorage.getItem(CUSTOM_KEY) || '{}'));
+  } catch { /* ignore corrupted / unavailable storage */ }
+  function saveCustomRecipes() {
+    try {
+      const custom = {};
+      Object.keys(recipes).forEach(k => { if (recipes[k].custom) custom[k] = recipes[k]; });
+      localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
+    } catch { /* storage unavailable */ }
   }
 
-  const costingTableBody = document.getElementById('costingTableBody');
-  const packingCostInput = document.getElementById('packingCost');
-  const totalCostInput = document.getElementById('totalCost');
-  const sellingPriceInput = document.getElementById('sellingPrice');
-  const marginInput = document.getElementById('margin');
-  const saveCostingBtn = document.getElementById('saveCostingBtn');
+  const recipeIngTotal = r => r.ingredients.reduce((s, i) => s + i.subtotal, 0);
+  const recipeCost = r => recipeIngTotal(r) + r.packingCost;
 
-  function calculateAndRenderCosting(productName) {
-    const recipe = recipes[productName] || recipes['Caramel Latte'];
-    
-    // Ingredients table
-    let ingredientsTotal = 0;
-    costingTableBody.innerHTML = recipe.ingredients.map(ing => {
-      ingredientsTotal += ing.subtotal;
-      return `
-        <tr>
-          <td>${ing.name}</td>
-          <td>${ing.qty}</td>
-          <td>${money(ing.costPerUnit)}</td>
-          <td class="text-right">${money(ing.subtotal)}</td>
-        </tr>
-      `;
+  // ---------- Cost per drink table (dashboard) ----------
+  function renderDrinks() {
+    const names = Object.keys(recipes);
+    $('drinkTableBody').innerHTML = names.map(n => {
+      const r = recipes[n], cost = recipeCost(r);
+      const pct = r.sellingPrice ? Math.round((r.sellingPrice - cost) / r.sellingPrice * 100) : 0;
+      return `<tr><td>${esc(n)}</td><td>${money(cost)}</td><td>${money(r.sellingPrice)}</td><td class="text-right">${pct}%</td></tr>`;
     }).join('');
-
-    const packing = parseFloat(String(packingCostInput.value).replace(/[^0-9.]/g, '')) || recipe.packingCost;
-    const totalCost = ingredientsTotal + packing;
-    const sellingPrice = parseFloat(String(sellingPriceInput.value).replace(/[^0-9.]/g, '')) || recipe.sellingPrice;
-    const margin = sellingPrice - totalCost;
-
-    totalCostInput.value = money(totalCost);
-    marginInput.value = money(margin);
+    const avg = names.reduce((s, n) => s + recipeCost(recipes[n]), 0) / (names.length || 1);
+    $('kpiAvg').textContent = money(avg);
+    $('kpiAvgSub').textContent = `across ${names.length} drinks`;
   }
 
-  productSelect.addEventListener('change', () => {
-    const selected = productSelect.value;
-    const recipe = recipes[selected];
-    if (recipe) {
-      packingCostInput.value = money(recipe.packingCost);
-      sellingPriceInput.value = money(recipe.sellingPrice);
-    }
-    calculateAndRenderCosting(selected);
-  });
+  // ---------- Tabs (tablet / phone show one panel at a time) ----------
+  document.querySelectorAll('.chip[data-tab]').forEach(ch => ch.addEventListener('click', () => {
+    document.querySelectorAll('.chip[data-tab]').forEach(c => c.classList.toggle('on', c === ch));
+    $('panels').dataset.show = ch.dataset.tab;
+  }));
 
-  [packingCostInput, sellingPriceInput].forEach(inp => {
-    inp.addEventListener('input', () => {
-      calculateAndRenderCosting(productSelect.value);
+  // ---------- Add Product Costing modal ----------
+  const costingModal = $('costingModal');
+  const costingForm = $('costingForm');
+  const productSelect = $('productSelect');
+  const ingList = $('ingList');
+  const packingInput = $('packingCost');
+  const priceInput = $('sellingPrice');
+  const NEW = '__new';
+  const categories = ['Coffee', 'Hot', 'Non-Coffee', 'Refreshers'];
+
+  function populateProducts(selected) {
+    productSelect.innerHTML = `<option value="${NEW}">＋ New product…</option>`;
+    categories.forEach(cat => {
+      const g = document.createElement('optgroup');
+      g.label = cat;
+      // "Hot" lists the same products as Coffee (plus any product saved under Hot)
+      Object.keys(recipes).filter(n => recipes[n].category === cat || (cat === 'Hot' && recipes[n].category === 'Coffee')).forEach(n => {
+        const o = document.createElement('option');
+        o.value = n; o.textContent = `${n} (₱${recipes[n].sellingPrice})`;
+        g.appendChild(o);
+      });
+      productSelect.appendChild(g);
     });
-  });
+    productSelect.value = selected && (selected === NEW || recipes[selected]) ? selected : 'Caramel Latte';
+  }
 
-  saveCostingBtn.addEventListener('click', async () => {
-    await BBDialog.notify('Costing saved', `Product costing for ${productSelect.value} saved successfully!`);
+  function ingRowHTML(i = {}) {
+    return `
+      <div class="ing-row">
+        <div class="form-group g-name"><label>Ingredient</label><input type="text" class="i-name" placeholder="e.g. Espresso beans" value="${esc(i.name || '')}"></div>
+        <div class="form-group"><label>Qty Used</label><input type="number" class="i-qty" step="any" min="0" inputmode="decimal" placeholder="18" value="${esc(i.q ?? '')}"></div>
+        <div class="form-group"><label>Unit</label><input type="text" class="i-unit" placeholder="g" value="${esc(i.unit || '')}"></div>
+        <div class="form-group"><label>Cost / Unit</label><input type="number" class="i-cpu" step="any" min="0" inputmode="decimal" placeholder="1.20" value="${esc(i.cpu ?? '')}"></div>
+        <div class="form-group g-sub"><label>Subtotal</label><div class="ing-sub">${money(0)}</div></div>
+        <button type="button" class="ing-del" aria-label="Remove ingredient">&times;</button>
+      </div>`;
+  }
+  function addIngRow(i) { ingList.insertAdjacentHTML('beforeend', ingRowHTML(i)); return ingList.lastElementChild; }
+
+  function readIngredients() {
+    return [...ingList.querySelectorAll('.ing-row')].map(r => {
+      const q = num(r.querySelector('.i-qty').value), cpu = num(r.querySelector('.i-cpu').value);
+      return {
+        row: r, name: r.querySelector('.i-name').value.trim(), q, unit: r.querySelector('.i-unit').value.trim(),
+        cpuRaw: r.querySelector('.i-cpu').value, costPerUnit: cpu, subtotal: Math.round(q * cpu * 100) / 100
+      };
+    });
+  }
+  function recalc() {
+    const ings = readIngredients();
+    ings.forEach(i => { i.row.querySelector('.ing-sub').textContent = money(i.subtotal); });
+    const total = ings.reduce((s, i) => s + i.subtotal, 0) + num(packingInput.value);
+    $('totalCost').value = money(total);
+    $('margin').value = money(num(priceInput.value) - total);
+  }
+
+  // Fill the form from a saved product (or blank for "New product")
+  function loadProduct(name) {
+    ingList.innerHTML = '';
+    showError($('costingError'), '');
+    const isNew = name === NEW;
+    $('newProdWrap').hidden = !isNew;
+    if (isNew) {
+      $('pcName').value = '';
+      addIngRow();
+      packingInput.value = money(8);
+      priceInput.value = '';
+    } else {
+      const r = recipes[name];
+      r.ingredients.forEach(i => {
+        const m = String(i.qty).match(/^([\d.]+)\s*(.*)$/);
+        addIngRow({ name: i.name, q: m ? m[1] : '', unit: m ? m[2] : '', cpu: i.costPerUnit });
+      });
+      packingInput.value = money(r.packingCost);
+      priceInput.value = money(r.sellingPrice);
+    }
+    recalc();
+  }
+
+  productSelect.addEventListener('change', () => loadProduct(productSelect.value));
+  $('addIngBtn').addEventListener('click', () => addIngRow().querySelector('.i-name').focus());
+  ingList.addEventListener('input', recalc);
+  ingList.addEventListener('click', e => {
+    if (!e.target.closest('.ing-del')) return;
+    e.target.closest('.ing-row').remove();
+    if (!ingList.children.length) addIngRow();
+    recalc();
+  });
+  [packingInput, priceInput].forEach(i => i.addEventListener('input', recalc));
+  $('clearCostingBtn').addEventListener('click', () => loadProduct(productSelect.value));
+
+  // Opening from the button keeps the draft.
+  $('openCostingBtn').addEventListener('click', () => showModal(costingModal, 'productSelect'));
+  costingForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const err = $('costingError');
+    const isNew = productSelect.value === NEW;
+    const name = isNew ? $('pcName').value.trim() : productSelect.value;
+    const price = num(priceInput.value);
+    const ings = readIngredients().filter(i => i.name || i.q || i.cpuRaw !== '');
+    if (!name) return showError(err, 'Enter the product name.');
+    if (isNew && Object.keys(recipes).some(k => k.toLowerCase() === name.toLowerCase())) return showError(err, `"${name}" already has a costing. Pick it from the list instead.`);
+    if (!(price > 0)) return showError(err, 'Enter a selling price greater than 0.');
+    if (!ings.length) return showError(err, 'Add at least one ingredient.');
+    if (ings.some(i => !i.name || !(i.q > 0) || i.cpuRaw === '')) return showError(err, 'Every ingredient needs a name, a quantity and a cost per unit.');
+    showError(err, '');
+
+    recipes[name] = {
+      category: isNew ? $('pcCategory').value : recipes[name].category,
+      sellingPrice: price,
+      packingCost: num(packingInput.value),
+      custom: true,
+      ingredients: ings.map(i => ({ name: i.name, qty: `${i.q} ${i.unit}`.trim(), costPerUnit: i.costPerUnit, subtotal: i.subtotal }))
+    };
+    saveCustomRecipes();
+    populateProducts(name);
+    loadProduct(name);          // saved -> form shows the saved values
+    renderDrinks();
+    hideModal(costingModal);
+    BBDialog.notify('Costing saved', `Product costing for ${name} saved successfully!`);
   });
 
   // Init renders
   loadExpenses();
-  populateProductDropdown();
-  calculateAndRenderCosting(productSelect.value);
+  renderDrinks();
+  populateProducts('Caramel Latte');
+  loadProduct('Caramel Latte');
 })();

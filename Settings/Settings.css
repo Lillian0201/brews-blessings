@@ -119,6 +119,26 @@ h1 {
   background: var(--tab-hover);
 }
 
+.card-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.card-toolbar h2 { margin: 0; }
+.toolbar-buttons { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.toolbar-buttons .btn-card-action,
+.card-toolbar > .btn-card-action {
+  width: auto;
+  margin: 0;
+  border-style: solid;
+}
+.toolbar-buttons button:disabled { opacity: .48; cursor: not-allowed; }
+.toolbar-buttons .danger-action { color: #8a2f22; border-color: #d8a99d; }
+.section-hint { color: var(--ink-soft); margin: -4px 0 14px; }
+
 /* Tables */
 .table-wrap {
   overflow-x: auto;
@@ -148,6 +168,9 @@ td {
 tbody tr:hover {
   background: #fbf5ed;
 }
+
+#productsTableBody tr { cursor: pointer; }
+#productsTableBody tr.selected-row { background: #efe2cf; outline: 2px solid #b98555; outline-offset: -2px; }
 
 /* Badge (Yes/Active) */
 .badge-yes {
@@ -252,6 +275,11 @@ tbody tr:hover {
   border: 1px solid var(--line);
   border-radius: 6px;
   font: inherit;
+}
+
+@media (max-width: 640px) {
+  .card-toolbar { align-items: flex-start; flex-direction: column; }
+  .toolbar-buttons { width: 100%; justify-content: flex-start; }
 }
 
 .modal-btns {

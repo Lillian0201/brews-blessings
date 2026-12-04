@@ -57,6 +57,7 @@
   }
 
   let backendProducts = [];
+  let activeDiscounts = [];
   let cart = [];
   let orders = [];
   let activeCat = "all";
@@ -208,9 +209,23 @@
     renderCart();
   }
 
+  function selectedDiscount() {
+    const option = $('discount').selectedOptions[0];
+    if (!option || !option.value) return null;
+    return { name: option.dataset.name || option.textContent, percent: Number(option.dataset.percent) || 0 };
+  }
+
+  function renderDiscountOptions() {
+    const selected = $('discount').value;
+    $('discount').innerHTML = '<option value="">No discount</option>' + activeDiscounts.map(d =>
+      `<option value="${d.id}" data-name="${esc(d.name)}" data-percent="${esc(d.percent)}">${esc(d.name)} (${esc(d.percent)}%)</option>`
+    ).join('');
+    if (activeDiscounts.some(d => String(d.id) === selected)) $('discount').value = selected;
+  }
+
   function totals() {
     const subtotal = round2(cart.reduce((sum, item) => sum + item.price * item.qty, 0));
-    const percent = Math.max(0, parseFloat($("discount").value) || 0);
+    const percent = selectedDiscount()?.percent || 0;
     const discount = round2(Math.min(subtotal * Math.min(percent, 100) / 100, subtotal));
     return { subtotal, discount, total: round2(subtotal - discount) };
   }
@@ -273,7 +288,6 @@
     cart = [];
     $("customer").value = "";
     $("discount").value = "";
-    $("discNote").value = "";
     $("payment").value = "Cash";
     $("tendered").value = "";
     $("ono").value = "AUTO";
@@ -286,12 +300,9 @@
     setMsg("");
     if (!cart.length) return setMsg("Add at least one item to the order.");
     const totalsValue = totals();
-    const discountPercent = parseFloat($("discount").value) || 0;
-    const discountNote = $("discNote").value.trim();
-    if (discountPercent > 0 && !discountNote) {
-      $("discNote").focus();
-      return setMsg("Enter a discount note (e.g. Senior Citizen, PWD).");
-    }
+    const selected = selectedDiscount();
+    const discountPercent = selected?.percent || 0;
+    const discountNote = selected?.name || "";
     const rawTendered = $("tendered").value.trim();
     const tendered = rawTendered === "" ? totalsValue.total : parseFloat(rawTendered);
     if (!isFinite(tendered) || tendered < totalsValue.total) {
@@ -432,6 +443,12 @@
     } catch (error) {
       setMsg(error.message);
     }
+    try {
+      activeDiscounts = await api("GET", "/discounts?active=true");
+    } catch (error) {
+      setMsg(error.message);
+    }
+    renderDiscountOptions();
     renderProducts();
     resetForm();
     await Promise.all([refreshOrders(), refreshAlerts()]);

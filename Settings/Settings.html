@@ -18,6 +18,7 @@
     <!-- Navigation Pills -->
     <div class="pills">
       <button type="button" class="pill active" data-tab="products">Products</button>
+      <button type="button" class="pill" data-tab="discounts">Discounts</button>
       <button type="button" class="pill" data-tab="users">Users</button>
       <button type="button" class="pill" data-tab="backups">Backups</button>
     </div>
@@ -27,8 +28,14 @@
 
       <!-- Card 1: Products -->
       <section class="card" id="cardProducts">
-        <h2>Products</h2>
-        <button type="button" class="btn-card-action" id="btnAddProduct">+ Add Product</button>
+        <div class="card-toolbar">
+          <h2>Products</h2>
+          <div class="toolbar-buttons">
+            <button type="button" class="btn-card-action" id="btnAddProduct">+ Add Product</button>
+            <button type="button" class="btn-card-action" id="btnEditProduct" disabled>Edit</button>
+            <button type="button" class="btn-card-action danger-action" id="btnDeleteProduct" disabled>Delete</button>
+          </div>
+        </div>
 
         <div class="filter-bar">
           <div class="chips" id="catChips" role="group" aria-label="Filter by category"></div>
@@ -44,7 +51,6 @@
                 <th>Classic / Grandeur / Hot</th>
                 <th>Packaging Cost</th>
                 <th>Available</th>
-                <th>Actions</th>
               </tr>
             </thead>
             <tbody id="productsTableBody">
@@ -53,6 +59,22 @@
           </table>
         </div>
         <p class="empty" id="productsEmpty" hidden></p>
+      </section>
+
+      <!-- Card: Discounts -->
+      <section class="card" id="cardDiscounts" hidden>
+        <div class="card-toolbar">
+          <h2>POS Discounts</h2>
+          <button type="button" class="btn-card-action" id="btnAddDiscount">+ Add Discount</button>
+        </div>
+        <p class="section-hint">Active discounts appear in the POS discount menu.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Discount</th><th>Percent</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="discountsTableBody"></tbody>
+          </table>
+        </div>
+        <p class="empty" id="discountsEmpty" hidden></p>
       </section>
 
       <!-- Card 2: Users -->
@@ -131,6 +153,31 @@
         <div class="modal-btns">
           <button type="button" class="btn-cancel" id="cancelProductBtn">Cancel</button>
           <button type="submit" class="btn-submit" id="prodSubmit">Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Discount Modal -->
+  <div class="modal-overlay" id="discountModal">
+    <div class="modal-content">
+      <h2 style="font-family: Georgia, serif; margin-top: 0;" id="discountModalTitle">Add Discount</h2>
+      <form id="discountForm">
+        <div class="form-group">
+          <label for="discountName">Discount Name</label>
+          <input type="text" id="discountName" required maxlength="60" placeholder="e.g. Senior Citizen">
+        </div>
+        <div class="form-group">
+          <label for="discountPercent">Percent (%)</label>
+          <input type="number" id="discountPercent" required min="0.01" max="100" step="0.01" placeholder="e.g. 20">
+        </div>
+        <div class="form-group">
+          <label class="check"><input type="checkbox" id="discountActive" checked> Available on POS</label>
+        </div>
+        <p class="form-error" id="discountError" role="alert" hidden></p>
+        <div class="modal-btns">
+          <button type="button" class="btn-cancel" id="cancelDiscountBtn">Cancel</button>
+          <button type="submit" class="btn-submit" id="discountSubmit">Add</button>
         </div>
       </form>
     </div>

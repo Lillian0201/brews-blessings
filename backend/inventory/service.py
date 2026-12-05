@@ -74,12 +74,18 @@ def list_inventory_response(cur) -> list[dict]:
     return rows
 
 
-def list_movement_response(cur) -> list[dict]:
+def list_movement_response(cur, year: int | None = None, month: int | None = None) -> list[dict]:
+    if year is not None and not 1900 <= year <= 9999:
+        raise ApiError(422, "Year must be between 1900 and 9999.")
+    if month is not None and year is None:
+        raise ApiError(422, "Choose a year when filtering by month.")
+    if month is not None and (year is None or not 1 <= month <= 12):
+        raise ApiError(422, "Choose a valid month and year.")
     return [{
         "id": r["movementid"], "date": iso(r["createdat"]), "item": r["name"],
         "type": r["movementtype"], "qty": num(r["quantity"]),
         "batchNo": r["batchno"], "by": r["by_user"], "orderId": r["orderid"],
-    } for r in list_movements(cur)]
+    } for r in list_movements(cur, year, month)]
 
 
 def add_item_service(cur, body: dict | None) -> tuple[dict, int]:

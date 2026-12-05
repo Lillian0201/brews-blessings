@@ -35,11 +35,16 @@ def add_order_item(cur, order_id: int, product_id: int, name: str, qty: int, pri
     )
 
 
-def list_orders(cur) -> list[dict]:
-    cur.execute(
+def list_orders(cur, limit: int | None = None) -> list[dict]:
+    sql = (
         f"SELECT {ORDER_COLUMNS} FROM orders "
         "WHERE orderdatetime::date = CURRENT_DATE ORDER BY orderdatetime DESC"
     )
+    if limit is not None:
+        sql += " LIMIT %s"
+        cur.execute(sql, (limit,))
+    else:
+        cur.execute(sql)
     return cur.fetchall()
 
 

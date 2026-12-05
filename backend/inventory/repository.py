@@ -25,17 +25,35 @@ def list_inventory(cur) -> list[dict]:
     return cur.fetchall()
 
 
-def list_movements(cur) -> list[dict]:
-    cur.execute("""
+def list_movements(cur, year: int | None = None, month: int | None = None) -> list[dict]:
+    # Movement dates are shown in Manila time; shift local boundaries to UTC.
+    if year is not None:
+        start = f"{year:04d}-{month:02d}-01" if month is not None else f"{year:04d}-01-01"
+        end = (
+            f"{year + (month == 12):04d}-{1 if month == 12 else month + 1:02d}-01"
+            if month is not None else f"{year + 1:04d}-01-01"
+        )
+        month_filter = (
+            "WHERE m.createdat >= (%s::date::timestamp - INTERVAL '8 hours') "
+            "AND m.createdat < (%s::date::timestamp - INTERVAL '8 hours')"
+        )
+        params = (start, end)
+        limit = ""
+    else:
+        month_filter = ""
+        params = ()
+        limit = "LIMIT 50"
+    cur.execute(f"""
         SELECT m.movementid, m.createdat, i.name, m.movementtype, m.quantity,
                b.batchno, u.fullname AS by_user, m.orderid
         FROM stockmovement m
         JOIN ingredient i ON i.ingredientid = m.ingredientid
         LEFT JOIN stockbatch b ON b.batchid = m.batchid
         LEFT JOIN "User" u ON u.userid = m.userid
+        {month_filter}
         ORDER BY m.createdat DESC, m.movementid DESC
-        LIMIT 50
-    """)
+        {limit}
+    """, params)
     return cur.fetchall()
 
 

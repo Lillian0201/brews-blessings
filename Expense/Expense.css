@@ -377,7 +377,7 @@ td.c-desc {
   font-weight: 600;
 }
 
-/* ----- Modals (background stays visible; click outside just closes, never resets) ----- */
+/* ----- Modals (the backdrop blocks interaction with the page behind it) ----- */
 .modal-wrap {
   position: fixed;
   inset: 0;

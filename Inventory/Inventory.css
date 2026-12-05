@@ -7,3 +7,18 @@
 #itemRows tr[data-item-id].selected{background:#f5efe2;border-color:var(--teal)}#itemRows tr[data-item-id]:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 
 button.link{background:transparent;border:0;color:var(--teal);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px 0}button.link:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+
+.bottom-grid{grid-template-columns:minmax(0,1fr)}
+.movement-panel{width:100%}
+.movement-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.movement-header h3{margin:0}
+.month-filter{display:flex;align-items:center;gap:8px;color:var(--ink-soft);font-size:12px;font-weight:700;white-space:nowrap}
+.month-filter input{width:150px;height:36px;padding:0 10px;border:1px solid var(--input-line);border-radius:9px;background:#fff;color:var(--ink);font:inherit}
+.month-filter input:focus{outline:2px solid var(--teal-soft);border-color:var(--teal)}
+#msg:empty{display:none}
+@media(max-width:600px){.movement-header{align-items:flex-start;flex-direction:column}.month-filter{width:100%;justify-content:space-between}.month-filter input{width:min(190px,65%)}}
+
+.bb-dialog .bb-dialog-cancel{background:var(--tab);color:var(--ink);border:1px solid var(--line)}
+.bb-dialog .bb-dialog-cancel:hover{background:#e8dfcf}
+.bb-dialog .bb-dialog-submit{background:var(--teal);color:var(--on-teal)}
+.bb-dialog .bb-dialog-submit:hover{background:var(--teal-dark)}

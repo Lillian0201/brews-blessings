@@ -36,9 +36,8 @@
   }
 
   // ---------- MODAL HELPERS ----------
-  // Closing a modal only hides it. Inputs stay in the DOM, so nothing the user typed is lost
-  // when they click outside, press Esc, or press Close. Data is cleared only after a successful
-  // save or when the user presses "Clear form".
+  // Closing a modal only hides it. Clicking the backdrop does nothing; use a close control or Esc.
+  // Data is cleared only after a successful save or when the user presses "Clear form".
   let openModal = null;
   let lastFocus = null;
 
@@ -57,15 +56,6 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
   document.querySelectorAll('.modal-wrap').forEach(wrap => {
-    // Close on outside click — but only if the press AND release both happened on the backdrop,
-    // so selecting text inside an input and releasing outside doesn't close it.
-    let downOnBackdrop = false;
-    wrap.addEventListener('mousedown', e => { downOnBackdrop = e.target === wrap; });
-    wrap.addEventListener('touchstart', e => { downOnBackdrop = e.target === wrap; }, { passive: true });
-    wrap.addEventListener('click', e => {
-      if (e.target === wrap && downOnBackdrop) hideModal(wrap);
-      downOnBackdrop = false;
-    });
     wrap.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => hideModal(wrap)));
   });
   document.addEventListener('keydown', e => {
@@ -480,18 +470,45 @@
     }
   };
 
-  // Costing edits / new products are kept in this browser
-  // (there is no costing endpoint on the server yet).
+  // Keep legacy browser-only costings available for one-time migration.
   const CUSTOM_KEY = 'bb_custom_recipes';
-  try {
-    Object.assign(recipes, JSON.parse(localStorage.getItem(CUSTOM_KEY) || '{}'));
-  } catch { /* ignore corrupted / unavailable storage */ }
-  function saveCustomRecipes() {
-    try {
-      const custom = {};
-      Object.keys(recipes).forEach(k => { if (recipes[k].custom) custom[k] = recipes[k]; });
-      localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
-    } catch { /* storage unavailable */ }
+  let legacyRecipes = {};
+  try { legacyRecipes = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '{}') || {}; } catch { legacyRecipes = {}; }
+  Object.assign(recipes, legacyRecipes);
+
+  function applyRemoteCosting(item) {
+    recipes[item.productName] = {
+      category: item.category, sellingPrice: Number(item.sellingPrice), packingCost: Number(item.packingCost), custom: true,
+      ingredients: (item.ingredients || []).map(i => ({
+        name: i.name, qty: i.qty || `${i.quantity} ${i.unit || ''}`.trim(),
+        costPerUnit: Number(i.costPerUnit), subtotal: Number(i.subtotal ?? Number(i.quantity) * Number(i.costPerUnit))
+      }))
+    };
+  }
+
+  async function syncCostings(migrateLegacy = false) {
+    let remote = await api('GET', '/costings');
+    if (migrateLegacy) {
+      const existing = new Set(remote.map(x => x.productName.toLowerCase()));
+      for (const [name, recipe] of Object.entries(legacyRecipes)) {
+        if (existing.has(name.toLowerCase())) continue;
+        const ingredients = (recipe.ingredients || []).map(i => {
+          const match = String(i.qty || '').match(/^([\d.]+)\s*(.*)$/);
+          return { name: i.name, quantity: Number(match?.[1] || 0), unit: match?.[2] || '', costPerUnit: Number(i.costPerUnit) };
+        });
+        if (!ingredients.length || ingredients.some(i => !i.name || !(i.quantity > 0))) continue;
+        const saved = await api('POST', '/costings', {
+          productName: name, category: recipe.category, sellingPrice: recipe.sellingPrice,
+          packingCost: recipe.packingCost, ingredients
+        });
+        existing.add(name.toLowerCase());
+        applyRemoteCosting(saved);
+      }
+      remote = await api('GET', '/costings');
+    }
+    remote.forEach(applyRemoteCosting);
+    populateProducts(productSelect.value);
+    renderDrinks();
   }
 
   const recipeIngTotal = r => r.ingredients.reduce((s, i) => s + i.subtotal, 0);
@@ -609,7 +626,7 @@
 
   // Opening from the button keeps the draft.
   $('openCostingBtn').addEventListener('click', () => showModal(costingModal, 'productSelect'));
-  costingForm.addEventListener('submit', e => {
+  costingForm.addEventListener('submit', async e => {
     e.preventDefault();
     const err = $('costingError');
     const isNew = productSelect.value === NEW;
@@ -623,19 +640,22 @@
     if (ings.some(i => !i.name || !(i.q > 0) || i.cpuRaw === '')) return showError(err, 'Every ingredient needs a name, a quantity and a cost per unit.');
     showError(err, '');
 
-    recipes[name] = {
-      category: isNew ? $('pcCategory').value : recipes[name].category,
-      sellingPrice: price,
-      packingCost: num(packingInput.value),
-      custom: true,
-      ingredients: ings.map(i => ({ name: i.name, qty: `${i.q} ${i.unit}`.trim(), costPerUnit: i.costPerUnit, subtotal: i.subtotal }))
-    };
-    saveCustomRecipes();
-    populateProducts(name);
-    loadProduct(name);          // saved -> form shows the saved values
-    renderDrinks();
-    hideModal(costingModal);
-    BBDialog.notify('Costing saved', `Product costing for ${name} saved successfully!`);
+    const saveButton = costingForm.querySelector('button[type="submit"]');
+    saveButton.disabled = true;
+    try {
+      const saved = await api('POST', '/costings', {
+        productName: name, category: isNew ? $('pcCategory').value : recipes[name].category,
+        sellingPrice: price, packingCost: num(packingInput.value),
+        ingredients: ings.map(i => ({ name: i.name, quantity: i.q, unit: i.unit, costPerUnit: i.costPerUnit }))
+      });
+      applyRemoteCosting(saved);
+      populateProducts(name);
+      loadProduct(name);
+      renderDrinks();
+      hideModal(costingModal);
+      BBDialog.notify('Costing saved', `Product costing for ${name} saved successfully!`);
+    } catch (error) { showError(err, error.message); }
+    finally { saveButton.disabled = false; }
   });
 
   // Init renders
@@ -643,4 +663,13 @@
   renderDrinks();
   populateProducts('Caramel Latte');
   loadProduct('Caramel Latte');
+  syncCostings(true).catch(error => console.warn('Could not load product costings:', error.message));
+  window.setInterval(() => {
+    if (document.hidden) return;
+    loadExpenses();
+    if (!openModal) syncCostings().catch(() => {});
+  }, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { loadExpenses(); if (!openModal) syncCostings().catch(() => {}); }
+  });
 })();

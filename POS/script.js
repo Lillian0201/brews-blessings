@@ -1,15 +1,12 @@
 // Brews & Blessings POS. Login + shared sidebar come from ../nav.js (BBNav), same as the old POS.
-// Orders are saved in this browser and mirrored to the old POS storage so other pages can read them.
-const STORAGE_KEY = "brewsBlessingsDemoOrders";
-const COUNTER_KEY = "brewsBlessingsNextOrderNumber";
+// Orders, products, and inventory are loaded from the shared backend.
 const DISCOUNT_RATE = 0.20;
 
-<<<<<<< HEAD
 // Logo comes from images.js (same logo as the UI/UX design).
 const LOGO_SRC = typeof BRAND_LOGO !== "undefined" ? BRAND_LOGO : "logo.png";
 
-let activeCategory = "coffee", cart = [], currentProduct = null, currentOptions = {};
-let filter = "All", toastTimer = null;
+let activeCategory = "coffee", cart = [], currentProduct = null, currentOptions = {}, orders = [], stockAlerts = [];
+let filter = "All", toastTimer = null, paymentSaving = false;
 
 const $ = id => document.getElementById(id);
 const isPhone = () => window.innerWidth <= 699;
@@ -25,24 +22,38 @@ const timeOf = iso => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric
 const dateTimeOf = iso => `${new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}, ${timeOf(iso)}`;
 const dayOf = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-function getOrders() {
-  try { const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); return Array.isArray(s) ? s : []; }
-  catch { return []; }
+async function api(method, path, body) {
+  const response = await BBAPI.fetch(BBAPI.base + path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.detail || `Server error (${response.status}).`);
+  return data;
 }
-function saveOrders(list) {
-  mirrorToLegacy(list);
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch { showToast("Could not save in this browser."); }
+const fmtApiOrder = row => {
+  const discountType = /pwd/i.test(row.discountNote || "") ? "pwd" : /senior/i.test(row.discountNote || "") ? "senior" : "none";
+  const items = (row.items || []).map(i => {
+    const text = String(i.customization || "");
+    const size = text.match(/^(Classic|Grandeur|Hot)/)?.[1] || "Classic";
+    const shots = text.match(/(\d+ Shot)/)?.[1] || "No Shot";
+    const sweetness = text.match(/Sweetness (\d+%)/)?.[1] || "100%";
+    const ice = text.match(/(Regular ice|Less ice|No ice|Extra ice)/)?.[1] || "";
+    return { name: i.name, qty: Number(i.qty), unitPrice: Number(i.price), options: { size, shots, sweetness, ice } };
+  });
+  const discount = Number(row.discount || 0), total = Number(row.total || 0), tendered = Number(row.tendered || 0);
+  return { ...row, id: String(row.id), discountType, discount, subtotal: total + discount,
+    paymentMethod: row.payment || "Cash", paidAmount: row.status === "Cancelled" ? 0 : total,
+    change: Math.max(0, tendered - total), refund: row.status === "Cancelled" ? total : 0, items };
+};
+async function refreshOrders() {
+  const date = $("orderDate").value;
+  const params = new URLSearchParams({ limit: "1000" });
+  if (date) params.set("date", date);
+  orders = (await api("GET", `/orders?${params}`)).map(fmtApiOrder);
   updatePendingCount();
-}
-// Order numbers are only used up when a new order is actually saved.
-function peekNumber() {
-  let n = Number(localStorage.getItem(COUNTER_KEY) || "1");
-  if (!Number.isFinite(n) || n < 1) n = 1;
-  return n;
-}
-const numberLabel = n => `#${String(n).padStart(4, "0")}`;
-function currentNumber() {
-  return numberLabel(peekNumber());
+  renderOrders();
 }
 
 function showToast(msg) {
@@ -53,25 +64,6 @@ const openModal = id => $(id).classList.remove("hidden");
 const closeModal = id => $(id).classList.add("hidden");
 
 
-/* ---------- Connection to the old POS (nav.js login + shared storage) ---------- */
-const LEGACY_KEY = "bb_pos_orders_v1";   // key used by the old POS script.js
-function mirrorToLegacy(list) {
-  try {
-    const out = list.map(o => ({
-      no: String(parseInt(String(o.orderNumber).replace(/\D/g, ""), 10) || 0).padStart(3, "0"),
-      customer: o.customer,
-      createdAt: new Date(o.createdAt).getTime(),
-      status: o.status,
-      items: (o.items || []).map(i => ({
-        name: i.name, size: i.options?.size || "", shots: i.options?.shots && i.options.shots !== "No Shot" ? i.options.shots : null,
-        sweetness: i.options?.sweetness || "", ice: i.options?.ice || null, notes: "", price: i.unitPrice, qty: i.qty
-      })),
-      subtotal: o.subtotal, discount: o.discount, discountType: o.discountType, total: o.total,
-      payment: o.paymentMethod, tendered: o.tendered, change: o.change
-    }));
-    localStorage.setItem(LEGACY_KEY, JSON.stringify(out));
-  } catch { /* ignore */ }
-}
 // Login check + shared sidebar. Returns false when the user is not logged in.
 function mountShell() {
   if (!window.BBNav) { console.warn("BBNav not loaded. Check the ../nav.js path."); return true; }
@@ -91,7 +83,7 @@ function renderProducts() {
   $("products").innerHTML = list.map(p => {
     const min = Math.min(...Object.values(p.prices));
     const price = money(min);
-    const photo = typeof PRODUCT_IMAGES !== "undefined" ? (PRODUCT_IMAGES[p.id] || null) : null;
+    const photo = p.productImage || (typeof PRODUCT_IMAGES !== "undefined" ? (PRODUCT_IMAGES[p.imageKey || p.id] || null) : null);
     const thumb = photo ? `<img src="${photo}" alt="${esc(p.name)}" loading="lazy">` : `<span aria-hidden="true">${p.emoji}</span>`;
     return `<button type="button" class="card" data-product="${esc(p.id)}">
       <span class="card-info"><span class="card-name">${esc(p.name)}</span>
@@ -115,7 +107,7 @@ function group(title, key, values) {
 }
 function renderOptions() {
   const p = currentProduct; let h = "";
-  if (!p.isHot) h += group("Size", "size", SIZES.map(v => ({ value: v, label: v })));
+  if (!p.isHot) h += group("Size", "size", Object.keys(p.prices).filter(v => v !== "Hot").map(v => ({ value: v, label: v })));
   if (p.isHot || p.cat === "coffee") h += group("Espresso shots", "shots", SHOTS.map(v => ({ value: v, label: v })));
   if (!p.isHot) h += group("Ice level", "ice", ICE.map(v => ({ value: v, label: v })));
   h += group("Sweetness", "sweetness", SWEETNESS);
@@ -124,10 +116,10 @@ function renderOptions() {
 }
 function addCustomized() {
   const p = currentProduct; if (!p) return;
-  const same = cart.find(i => i.productId === p.id && JSON.stringify(i.options) === JSON.stringify(currentOptions));
+  const same = cart.find(i => i.productId === p.productId && JSON.stringify(i.options) === JSON.stringify(currentOptions));
   if (same) same.qty++;
   else cart.push({
-    id: `c-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`, productId: p.id, name: p.name, category: p.cat,
+    id: `c-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`, productId: p.productId, name: p.name, category: p.cat,
     emoji: p.emoji, options: { ...currentOptions }, unitPrice: Number(p.prices[currentOptions.size] || 0), qty: 1
   });
   closeModal("customModal"); renderCart(); showToast(`${p.name} added.`);
@@ -171,26 +163,27 @@ function changeQty(id, d) {
   i.qty += d; if (i.qty <= 0) cart = cart.filter(x => x.id !== id);
   renderCart();
 }
-/* ---------- Stock alerts -> Inventory ---------- */
+/* ---------- Stock alerts (view only) ---------- */
 const stockBadge = s => `<span class="status ${s.level === "Out" ? "Cancelled" : ""}">${s.level === "Out" ? "Out of stock" : "Low stock"}</span>`;
-function showInventory(selected) {
-  $("inventoryList").innerHTML = STOCK_ALERTS.map((s, i) =>
-    `<div class="stock-row ${i === selected ? "selected" : ""}"><b>${esc(s.name)}</b>${stockBadge(s)}</div>`).join("");
-  closeModal("stockModal");
-  showView("inventory");
+async function refreshStockAlerts() {
+  try {
+    const inventory = await api("GET", "/inventory");
+    stockAlerts = inventory.filter(item => item.status !== "Available").map(item => ({
+      name: item.name, level: item.status === "Out-of-Stock" || Number(item.remaining) <= 0 ? "Out" : "Low"
+    }));
+  } catch (error) { console.warn("Could not refresh POS stock alerts:", error.message); }
+  document.querySelectorAll(".stock-count").forEach(b => b.textContent = stockAlerts.length);
+  $("stockList").innerHTML = stockAlerts.map(s =>
+    `<div class="stock-row"><b>${esc(s.name)}</b><span class="stock-end">${stockBadge(s)}</span></div>`).join("")
+    || `<p class="hint">No stock alerts.</p>`;
 }
 function setupStock() {
-  document.querySelectorAll(".stock-count").forEach(b => b.textContent = STOCK_ALERTS.length);
-  $("stockList").innerHTML = STOCK_ALERTS.map((s, i) =>
-    `<button type="button" class="stock-row" data-stock="${i}"><b>${esc(s.name)}</b><span class="stock-end">${stockBadge(s)} ›</span></button>`).join("")
-    || `<p class="hint">No stock alerts.</p>`;
+  refreshStockAlerts();
   document.querySelectorAll("[data-open-stock]").forEach(b => b.addEventListener("click", () => openModal("stockModal")));
-  $("stockList").addEventListener("click", e => { const b = e.target.closest("[data-stock]"); if (b) showInventory(Number(b.dataset.stock)); });
   $("invBack").addEventListener("click", () => showView("pos"));
 }
 function updateHeader() {
-  const label = currentNumber();
-  $("orderNumber").textContent = `Order ${fmtNo(label)}`;
+  $("orderNumber").textContent = "New order";
   $("phoneTitle").textContent = "New order";
 }
 function resetOrder() {
@@ -200,32 +193,13 @@ function resetOrder() {
   renderCart(); updateHeader();
 }
 
-/* ---------- Saving orders ---------- */
-// A cart is only a draft. Once it is PAID it is saved as Pending.
-// Pending orders can NOT be edited: view them, then mark them Completed or Cancelled. Both of those are final.
-function buildRecord(st, extra = {}) {
-  const t = totals(), now = new Date().toISOString();
-  return {
-    id: `order-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
-    orderNumber: currentNumber(),
-    customer: $("customerName").value.trim() || "Walk-in",
-    createdAt: now, updatedAt: now, status: st,
-    paymentMethod: "Not paid", cancelReason: "", paidAmount: 0, refund: 0,
-    items: cart.map(i => ({ ...i, options: { ...i.options } })),
-    subtotal: t.subtotal, discountType: t.type, discount: t.discount, total: t.total, tendered: 0, change: 0, ...extra
-  };
-}
-function addOrder(record) {
-  const list = getOrders();
-  list.unshift(record);
-  localStorage.setItem(COUNTER_KEY, String(peekNumber() + 1));
-  saveOrders(list);
-}
-function setStatus(id, status, extra = {}) {
-  const list = getOrders(), i = list.findIndex(o => o.id === id);
-  if (i === -1 || list[i].status !== "Pending") { showToast("Only pending orders can be changed."); return false; }
-  list[i] = { ...list[i], status, updatedAt: new Date().toISOString(), ...extra };
-  saveOrders(list); return true;
+/* ---------- Saving orders to the database ---------- */
+async function setStatus(id, status) {
+  await api("PATCH", `/orders/${id}/status`, {
+    status,
+    ...(status === "Cancelled" ? { reason: "Cancelled from POS" } : {})
+  });
+  await refreshOrders();
 }
 let confirmAction = null;
 function askConfirm(title, text, yesLabel, danger, action) {
@@ -238,421 +212,18 @@ function askConfirm(title, text, yesLabel, danger, action) {
   $("confirmNo").focus();
 }
 function completeById(id) {
-  const o = getOrders().find(x => x.id === id); if (!o) return;
-  askConfirm("Complete order?", `Mark order ${fmtNo(o.orderNumber)} (${o.customer}) as Completed?`, "Yes, complete", false, () => {
-    if (setStatus(id, "Completed")) { closeModal("detailsModal"); renderOrders(); showToast("Order completed."); }
+  const o = orders.find(x => x.id === String(id)); if (!o) return;
+  askConfirm("Complete order?", `Mark order ${fmtNo(o.orderNumber)} (${o.customer}) as Completed?`, "Yes, complete", false, async () => {
+    try { await setStatus(id, "Completed"); closeModal("detailsModal"); showToast("Order completed."); }
+    catch (error) { showToast(error.message); }
   });
 }
 // Cancel is final and needs no reason. Money already paid is marked as a refund.
 function cancelById(id) {
-  const o = getOrders().find(x => x.id === id); if (!o) return;
-  askConfirm("Cancel order?", `Cancel order ${fmtNo(o.orderNumber)} (${o.customer})? This can't be undone.`, "Yes, cancel order", true, () => {
-    const paid = Number(o.paidAmount) || 0;
-    if (setStatus(id, "Cancelled", { refund: paid, paidAmount: 0 })) {
-      closeModal("detailsModal"); renderOrders();
-      showToast(paid ? `Order cancelled. Refund ${money(paid)} to customer.` : "Order cancelled.");
-=======
-  if (!window.BBNav) return;
-  const me = BBNav.mount("orders");
-  if (!me) return;
-
-  const API = BBAPI.base;
-  const $ = (id) => document.getElementById(id);
-  const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
-  const peso = (n) => "\u20B1" + round2(n).toLocaleString("en-PH", {
-    minimumFractionDigits: Number.isInteger(round2(n)) ? 0 : 2,
-    maximumFractionDigits: 2
-  });
-  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const fmtShort = (value) => new Date(value).toLocaleString("en-PH", {
-    month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit"
-  });
-  const fmtLong = (value) => new Date(value).toLocaleString("en-PH", {
-    month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"
-  });
-  const IMGS = window.IMG || {};
-
-  async function api(method, path, body) {
-    const response = await BBAPI.fetch(API + path, {
-      method,
-      headers: { ...(body ? { "Content-Type": "application/json" } : {}) },
-      body: body ? JSON.stringify(body) : undefined
-    });
-    const data = await response.json().catch(() => null);
-    if (!response.ok) throw new Error((data && data.detail) || `Server error (${response.status}).`);
-    return data;
-  }
-
-  let toastTimer;
-  // The toast is a popover, so it sits in the browser's top layer and stays
-  // visible even while a modal dialog is open.
-  function toast(message, type) {
-    const el = $("toast");
-    clearTimeout(toastTimer);
-    el.textContent = message;
-    el.classList.toggle("ok", type === "ok");
-    if (typeof el.showPopover === "function") {
-      try { if (!el.matches(":popover-open")) el.showPopover(); } catch (e) { /* ignore */ }
-    }
-    requestAnimationFrame(() => el.classList.add("show"));
-    toastTimer = setTimeout(() => {
-      el.classList.remove("show");
-      setTimeout(() => {
-        if (el.classList.contains("show")) return;
-        if (typeof el.hidePopover === "function") {
-          try { el.hidePopover(); } catch (e) { /* ignore */ }
-        }
-      }, 300);
-    }, 3500);
-  }
-
-  let backendProducts = [];
-  let activeDiscounts = [];
-  let cart = [];
-  let orders = [];
-  let activeCat = "all";
-  const customDlg = $("customDialog");
-  const orderDlg = $("orderDialog");
-  let viewing = null;
-  let viewingOrder = null;
-  let current = null;
-  let currentCat = null;
-  const sel = { size: "", shots: "1 Shot", sweet: "100%", ice: "Regular ice", qty: 1 };
-
-  function backendProductId(name) {
-    const product = backendProducts.find((item) => item.name === name);
-    return product ? product.id : null;
-  }
-
-  function currentMenu() {
-    return backendProducts.map((product) => {
-      const saved = MENU.find((entry) => entry.name === product.name);
-      const category = saved ? CATEGORIES.find((entry) => entry.id === saved.cat) :
-        CATEGORIES.find((entry) => entry.label === product.category);
-      return {
-        cat: category ? category.id : "noncoffee",
-        name: product.name,
-        prices: product.prices || { Classic: product.price },
-        espresso: saved ? !!category.espresso : product.category === "Coffee"
-      };
-    }).filter((entry) => entry.prices && entry.prices.Classic != null);
-  }
-
-  async function refreshAlerts() {
-    try {
-      const inventory = await api("GET", "/inventory");
-      const alerts = inventory.filter((item) => item.status !== "Available").length;
-      $("lowPill").textContent = "Stock alerts: " + alerts;
-    } catch (error) {
-      $("lowPill").textContent = "Stock alerts: unavailable";
-    }
-  }
-
-  function renderChips() {
-    const categories = [{ id: "all", label: "All" }].concat(CATEGORIES);
-    $("chips").innerHTML = categories.map((category) =>
-      `<button type="button" class="chip${category.id === activeCat ? " active" : ""}" data-cat="${category.id}" aria-pressed="${category.id === activeCat}">${esc(category.label)}</button>`
-    ).join("");
-  }
-
-  function renderProducts() {
-    const menu = currentMenu();
-    $("products").innerHTML = menu
-      .filter((item) => activeCat === "all" || item.cat === activeCat)
-      .map((item) => {
-        const index = menu.indexOf(item);
-        return `<button type="button" class="product" data-i="${index}">
-          <img src="${IMGS[item.name] || ""}" alt="${esc(item.name)}" loading="lazy">
-          <b>${esc(item.name)}</b>
-          <span class="price">${peso(item.prices.Classic)}</span>
-        </button>`;
-      }).join("");
-  }
-
-  const radio = (name, value, label, checked) =>
-    `<label class="opt"><input type="radio" name="${name}" value="${esc(value)}"${checked ? " checked" : ""}><span>${esc(label)}</span></label>`;
-
-  function openCustomize(item) {
-    current = item;
-    currentCat = CATEGORIES.find((category) => category.id === item.cat) || { label: "Product", espresso: item.espresso };
-    const sizes = SIZES.filter((size) => item.prices[size] != null);
-    sel.size = sizes[0];
-    sel.shots = SHOTS[1];
-    sel.sweet = "100%";
-    sel.ice = ICE[0];
-    sel.qty = 1;
-    $("cName").textContent = item.name;
-    $("cCat").textContent = currentCat.label;
-    $("cImg").src = IMGS[item.name] || "";
-    $("cImg").hidden = !IMGS[item.name];
-    $("cSize").innerHTML = sizes.map((size) =>
-      radio("size", size, size + " · " + peso(item.prices[size]), size === sel.size)).join("");
-    $("cShotsWrap").hidden = !currentCat.espresso;
-    $("cShots").innerHTML = SHOTS.map((shot) => radio("shots", shot, shot, shot === sel.shots)).join("");
-    $("cSweet").innerHTML = SWEETNESS.map((sweet) =>
-      radio("sweet", sweet.value, sweet.label, sweet.value === sel.sweet)).join("");
-    $("cIce").innerHTML = ICE.map((ice) => radio("ice", ice, ice, ice === sel.ice)).join("");
-    $("cNotes").value = "";
-    updateCustomTotal();
-    customDlg.showModal();
-  }
-
-  function updateCustomTotal() {
-    $("cTotal").textContent = peso(current.prices[sel.size] * sel.qty);
-    $("cQty").textContent = sel.qty;
-    $("cIceWrap").hidden = sel.size === "Hot";
-  }
-
-  function custText(item) {
-    return [item.size, item.shots, "Sweetness " + item.sweetness, item.ice,
-      item.notes ? "Notes: " + item.notes : ""].filter(Boolean).join(" · ");
-  }
-
-  customDlg.addEventListener("change", (event) => {
-    const name = event.target.name;
-    if (name === "size") sel.size = event.target.value;
-    else if (name === "shots") sel.shots = event.target.value;
-    else if (name === "sweet") sel.sweet = event.target.value;
-    else if (name === "ice") sel.ice = event.target.value;
-    updateCustomTotal();
-  });
-  $("cMinus").addEventListener("click", () => { sel.qty = Math.max(1, sel.qty - 1); updateCustomTotal(); });
-  $("cPlus").addEventListener("click", () => { sel.qty = Math.min(99, sel.qty + 1); updateCustomTotal(); });
-  $("cAdd").addEventListener("click", () => {
-    addToCart({
-      name: current.name,
-      productId: backendProductId(current.name),
-      size: sel.size,
-      shots: currentCat.espresso ? sel.shots : null,
-      sweetness: sel.sweet,
-      ice: sel.size === "Hot" ? null : sel.ice,
-      notes: $("cNotes").value.trim(),
-      price: current.prices[sel.size],
-      qty: sel.qty
-    });
-    customDlg.close();
-    toast(sel.qty + " × " + current.name + " added");
-  });
-
-  $("chips").addEventListener("click", (event) => {
-    const button = event.target.closest(".chip");
-    if (!button) return;
-    activeCat = button.dataset.cat;
-    renderChips();
-    renderProducts();
-  });
-  $("products").addEventListener("click", (event) => {
-    const button = event.target.closest(".product");
-    if (button) openCustomize(currentMenu()[Number(button.dataset.i)]);
-  });
-  [customDlg, orderDlg].forEach((dialog) => {
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
-    });
-  });
-
-  function addToCart(item) {
-    const key = [item.name, item.size, item.shots, item.sweetness, item.ice, item.notes].join("|");
-    const found = cart.find((entry) => entry.key === key);
-    if (found) found.qty = Math.min(99, found.qty + item.qty);
-    else cart.push({ key, ...item });
-    renderCart();
-  }
-
-  function selectedDiscount() {
-    const option = $("discount").selectedOptions[0];
-    if (!option || !option.value) return null;
-    return { name: option.dataset.name || option.textContent, percent: Number(option.dataset.percent) || 0 };
-  }
-
-  function renderDiscountOptions() {
-    const selected = $("discount").value;
-    $("discount").innerHTML = '<option value="">No discount</option>' + activeDiscounts.map((discount) =>
-      `<option value="${discount.id}" data-name="${esc(discount.name)}" data-percent="${esc(discount.percent)}">${esc(discount.name)} (${esc(discount.percent)}%)</option>`
-    ).join("");
-    if (activeDiscounts.some((discount) => String(discount.id) === selected)) $("discount").value = selected;
-  }
-
-  function totals() {
-    const subtotal = round2(cart.reduce((sum, item) => sum + item.price * item.qty, 0));
-    const percent = selectedDiscount()?.percent || 0;
-    const discount = round2(Math.min(subtotal * Math.min(percent, 100) / 100, subtotal));
-    return { subtotal, discount, total: round2(subtotal - discount) };
-  }
-
-  function renderCart() {
-    $("items").innerHTML = cart.length
-      ? cart.map((item, index) => `<div class="item">
-          <div>${esc(item.name)} × ${item.qty}<small>Customization: ${esc(custText(item))}</small></div>
-          <div class="stepper">
-            <button type="button" data-act="minus" data-idx="${index}" aria-label="Decrease quantity">−</button>
-            <span>${item.qty}</span>
-            <button type="button" data-act="plus" data-idx="${index}" aria-label="Increase quantity">+</button>
-          </div>
-          <div class="i-price">${peso(item.price * item.qty)}</div>
-          <button type="button" class="rm" data-act="remove" data-idx="${index}" aria-label="Remove ${esc(item.name)}">✕</button>
-        </div>`).join("")
-      : '<p class="empty">No items yet. Click a product to add it.</p>';
-    updateSummary();
-  }
-
-  function updateSummary() {
-    const totalsValue = totals();
-    $("subtotal").textContent = peso(totalsValue.subtotal);
-    $("total").textContent = peso(totalsValue.total);
-    $("discHint").textContent = totalsValue.discount > 0 ? "− " + peso(totalsValue.discount) : "";
-    const tendered = parseFloat($("tendered").value);
-    if (!cart.length || $("tendered").value.trim() === "" || !isFinite(tendered)) {
-      $("change").textContent = "Change: " + "\u20B1" + "0";
-      $("change").classList.remove("short");
-    } else if (tendered >= totalsValue.total) {
-      $("change").textContent = "Change: " + peso(tendered - totalsValue.total);
-      $("change").classList.remove("short");
-    } else {
-      $("change").textContent = "Short by " + peso(totalsValue.total - tendered);
-      $("change").classList.add("short");
-    }
-  }
-
-  $("items").addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-act]");
-    if (!button) return;
-    const index = Number(button.dataset.idx);
-    const item = cart[index];
-    if (button.dataset.act === "plus") item.qty = Math.min(99, item.qty + 1);
-    else if (button.dataset.act === "minus") {
-      item.qty -= 1;
-      if (item.qty < 1) cart.splice(index, 1);
-    } else cart.splice(index, 1);
-    setMsg("");
-    renderCart();
-  });
-  ["discount", "payment", "tendered"].forEach((id) => {
-    $(id).addEventListener("input", updateSummary);
-    $(id).addEventListener("change", updateSummary);
-  });
-
-  function setMsg(message) { $("formMsg").textContent = message; }
-
-  function resetForm() {
-    cart = [];
-    $("customer").value = "";
-    $("discount").value = "";
-    $("payment").value = "Cash";
-    $("tendered").value = "";
-    $("ono").value = "AUTO";
-    $("dt").value = fmtShort(new Date());
-    setMsg("");
-    renderCart();
-  }
-
-  async function placeOrder() {
-    setMsg("");
-    if (!cart.length) return setMsg("Add at least one item to the order.");
-    const totalsValue = totals();
-    const selected = selectedDiscount();
-    const discountPercent = selected?.percent || 0;
-    const discountNote = selected?.name || "";
-    const rawTendered = $("tendered").value.trim();
-    const tendered = rawTendered === "" ? totalsValue.total : parseFloat(rawTendered);
-    if (!isFinite(tendered) || tendered < totalsValue.total) {
-      return setMsg("Amount tendered is short by " + peso(totalsValue.total - (tendered || 0)) + ".");
-    }
-
-    try {
-      await api("POST", "/orders", {
-        items: cart.map((item) => ({
-          productId: item.productId,
-          qty: item.qty,
-          price: item.price,
-          size: item.size,
-          shots: item.shots,
-          sweetness: item.sweetness,
-          ice: item.ice,
-          notes: item.notes
-        })),
-        discountPercent,
-        discountNote: discountPercent > 0 ? discountNote : "",
-        payment: $("payment").value,
-        tendered,
-        customer: $("customer").value.trim()
-      });
-      resetForm();
-      toast("\u2713 Order placed", "ok");
-      refreshOrders();
-      refreshAlerts();
-    } catch (error) {
-      setMsg(error.message);
-    }
-  }
-
-  $("payBtn").addEventListener("click", placeOrder);
-  $("cancelBtn").addEventListener("click", async () => {
-    const dirty = cart.length || $("customer").value.trim();
-    if (dirty && !(await BBDialog.confirm("Clear this order?", "The current order will be cleared."))) return;
-    resetForm();
-  });
-
-  async function refreshOrders() {
-    try {
-      orders = await api("GET", "/orders");
-      renderOrders();
-    } catch (error) {
-      setMsg(error.message);
-    }
-  }
-
-  function renderOrders() {
-    $("orders").innerHTML = orders.length
-      ? orders.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-          .map((order) => `<button type="button" class="order-row" data-no="${esc(order.orderNumber)}">
-            <span>#${esc(order.orderNumber)} ${esc(order.customer)}</span>
-            <span class="badge ${String(order.status).toLowerCase()}">${esc(order.status)}</span>
-          </button>`).join("")
-      : '<p class="empty">No orders today.</p>';
-  }
-
-  function renderOrderDialog(order) {
-    const items = (order.items || []).map((item) =>
-      `<div class="d-item"><div><b>${esc(item.name)} × ${item.qty}</b><small>Customization: ${esc(item.customization || "")}</small></div><span>${peso(item.price * item.qty)}</span></div>`
-    ).join("");
-    $("oBody").innerHTML = `
-      <div class="modal-head">
-        <div><h2>Order #${esc(order.orderNumber)}</h2><p class="sub">${esc(order.customer)} · ${esc(fmtLong(order.createdAt))}</p></div>
-        <span class="badge ${String(order.status).toLowerCase()}">${esc(order.status)}</span>
-        <button type="button" class="x" data-close aria-label="Close">×</button>
-      </div>
-      <div>${items}</div>
-      <div class="d-lines">
-        ${order.discount > 0 ? `<div class="line"><span>Discount${order.discountNote ? " (" + esc(order.discountNote) + ")" : ""}</span><span>− ${peso(order.discount)}</span></div>` : ""}
-        <div class="line total"><span>Total</span><span>${peso(order.total)}</span></div>
-        <div class="line"><span>Payment</span><span>${esc(order.payment)}</span></div>
-        <div class="line"><span>Amount tendered</span><span>${peso(order.tendered)}</span></div>
-      </div>
-      <label class="status-label">Update status</label>
-      <div class="seg-group">
-        ${["Pending", "Completed", "Cancelled"].map((status) =>
-          `<button type="button" class="seg${status === order.status ? " active" : ""}" data-status="${status}">${status}</button>`
-        ).join("")}
-      </div>
-      <div class="modal-foot"><span></span><button type="button" class="btn cancel" data-close>Close</button></div>`;
-  }
-
-  $("orders").addEventListener("click", async (event) => {
-    const button = event.target.closest(".order-row");
-    if (!button) return;
-    const summary = orders.find((entry) => entry.orderNumber === button.dataset.no);
-    if (!summary) return;
-    try {
-      viewingOrder = await api("GET", `/orders/${summary.id}`);
-      viewing = viewingOrder.id;
-      renderOrderDialog(viewingOrder);
-      orderDlg.showModal();
-    } catch (error) {
-      toast(error.message);
->>>>>>> origin/Dashboard
-    }
+  const o = orders.find(x => x.id === String(id)); if (!o) return;
+  askConfirm("Cancel order?", `Cancel order ${fmtNo(o.orderNumber)} (${o.customer})? This can't be undone.`, "Yes, cancel order", true, async () => {
+    try { await setStatus(id, "Cancelled"); closeModal("detailsModal"); showToast(`Order cancelled. Refund ${money(o.total)} to customer.`); }
+    catch (error) { showToast(error.message); }
   });
 }
 
@@ -675,7 +246,7 @@ function onPayClick() {
 /* ---------- Payment ---------- */
 function openPayment() {
   const t = totals();
-  $("payCustomer").textContent = `${$("customerName").value.trim() || "Walk-in"} · Order ${fmtNo(currentNumber())}`;
+  $("payCustomer").textContent = `${$("customerName").value.trim() || "Walk-in"} · New order`;
   $("payLines").innerHTML = cart.map(i => `<div class="row"><span>${esc(i.name)} ×${i.qty}</span><span>${money(i.unitPrice * i.qty)}</span></div>`).join("") +
     (t.discount ? `<div class="row"><span>${t.type === "senior" ? "Senior" : "PWD"} discount (20%)</span><span>−${money(t.discount)}</span></div>` : "");
   $("payTotal").textContent = money(t.total);
@@ -687,16 +258,28 @@ function updatePay() {
   const paid = tendered(), diff = paid - totals().total;
   $("payChange").textContent = diff >= 0 ? money(diff) : `Short ${money(-diff)}`;
   $("payChange").parentElement.classList.toggle("short", diff < 0);
-  $("confirmPayBtn").disabled = diff < 0;
+  $("confirmPayBtn").disabled = diff < 0 || paymentSaving;
   $("confirmPayBtn").textContent = isPhone() && diff >= 0 ? `Pay now · Change ${money(diff)}` : "Pay now";
 }
-function confirmPayment() {
+async function confirmPayment() {
+  if (paymentSaving) return;
   const t = totals(), paid = tendered();
   if (paid < t.total || !hasCustomer()) return;
-  // Paid orders go to Pending (view only). They become Completed or Cancelled only when you choose.
-  const rec = buildRecord("Pending", { paymentMethod: "Cash", paidAmount: t.total, tendered: paid, change: paid - t.total });
-  addOrder(rec);
-  closeModal("paymentModal"); resetOrder(); showDetails(rec, true);
+  const button = $("confirmPayBtn"); paymentSaving = true; button.disabled = true;
+  try {
+    const result = await api("POST", "/orders", {
+      customer: $("customerName").value.trim(), payment: "Cash", tendered: paid,
+      discountPercent: t.discount ? DISCOUNT_RATE * 100 : 0,
+      discountNote: t.type === "senior" ? "Senior Citizen" : t.type === "pwd" ? "PWD" : "",
+      items: cart.map(i => ({ productId: Number(i.productId), qty: i.qty, price: i.unitPrice,
+        size: i.options.size, shots: i.options.shots === "No Shot" ? "" : i.options.shots,
+        sweetness: i.options.sweetness, ice: i.options.ice }))
+    });
+    const rec = fmtApiOrder(await api("GET", `/orders/${result.id}`));
+    closeModal("paymentModal"); resetOrder(); await refreshOrders(); await refreshStockAlerts(); showDetails(rec, true);
+  } catch (error) {
+    $("panelError").textContent = error.message; showToast(error.message);
+  } finally { paymentSaving = false; button.disabled = false; updatePay(); }
 }
 
 /* ---------- Orders view ---------- */
@@ -713,10 +296,10 @@ function itemsText(o) {
   const f = (o.items || [])[0]; if (!f) return "—";
   return `${f.name} ×${f.qty}${o.items.length > 1 ? ` +${o.items.length - 1} more` : ""}`;
 }
-function updatePendingCount() { $("pendingCount").textContent = getOrders().filter(o => o.status === "Pending").length; }
+function updatePendingCount() { $("pendingCount").textContent = orders.filter(o => o.status === "Pending").length; }
 function renderOrders() {
-  const q = $("orderSearch").value.trim().toLowerCase(), day = $("orderDate").value;
-  const base = getOrders().filter(o => (!day || dayOf(o.createdAt) === day) && (!q ||
+  const q = $("orderSearch").value.trim().toLowerCase();
+  const base = orders.filter(o => (!q ||
     String(o.orderNumber).toLowerCase().includes(q) || String(o.customer).toLowerCase().includes(q) ||
     (o.items || []).some(i => i.name.toLowerCase().includes(q))));
   const count = s => s === "All" ? base.length : base.filter(o => o.status === s).length;
@@ -794,16 +377,15 @@ function setupEvents() {
   document.querySelectorAll("[data-open-orders]").forEach(b => b.addEventListener("click", () => showView("orders")));
   $("backToPos").addEventListener("click", () => showView("pos"));
   $("orderSearch").addEventListener("input", renderOrders);
-  $("orderDate").addEventListener("change", renderOrders);
+  $("orderDate").addEventListener("change", () => refreshOrders().catch(error => showToast(error.message)));
   $("orderFilters").addEventListener("click", e => { const b = e.target.closest("[data-filter]"); if (b) { filter = b.dataset.filter; renderOrders(); } });
   $("ordersView").addEventListener("click", e => {
     const ca = e.target.closest("[data-cancel]"), vw = e.target.closest("[data-view]"), dn = e.target.closest("[data-complete]");
     if (dn) return completeById(dn.dataset.complete);
     if (ca) return cancelById(ca.dataset.cancel);
-    if (vw) { const o = getOrders().find(x => x.id === vw.dataset.view); if (o) showDetails(o, false); }
+    if (vw) { const o = orders.find(x => x.id === vw.dataset.view); if (o) showDetails(o, false); }
   });
 
-<<<<<<< HEAD
   $("detailsContent").addEventListener("click", e => {
     const dn = e.target.closest("[data-complete]"), ca = e.target.closest("[data-cancel]");
     if (dn) completeById(dn.dataset.complete);
@@ -821,26 +403,18 @@ function setupEvents() {
 document.addEventListener("DOMContentLoaded", () => {
   if (!mountShell()) return;
   renderCategories(); renderProducts(); renderCart(); updatePendingCount(); updateHeader(); setupStock(); setupEvents();
+  $("orderDate").value = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(new Date());
+  api("GET", "/products?available=true&include_images=true").then(products => { syncMenuFromDatabase(products); renderProducts(); })
+    .catch(error => showToast(`Menu could not load: ${error.message}`));
+  refreshOrders().catch(error => showToast(`Orders could not load: ${error.message}`));
+  window.setInterval(() => {
+    if (document.hidden) return;
+    api("GET", "/products?available=true").then(products => { syncMenuFromDatabase(products); renderProducts(); }).catch(() => {});
+    refreshOrders().catch(() => {}); refreshStockAlerts();
+  }, 20000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) { refreshOrders().catch(() => {}); refreshStockAlerts(); }
+  });
 });
-=======
-  async function init() {
-    renderChips();
-    try {
-      backendProducts = await api("GET", "/products?available=true");
-    } catch (error) {
-      setMsg(error.message);
-    }
-    try {
-      activeDiscounts = await api("GET", "/discounts?active=true");
-    } catch (error) {
-      setMsg(error.message);
-    }
-    renderDiscountOptions();
-    renderProducts();
-    resetForm();
-    await Promise.all([refreshOrders(), refreshAlerts()]);
-  }
-
-  init();
-})();
->>>>>>> origin/Dashboard

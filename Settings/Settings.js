@@ -311,4 +311,6 @@
   function renderAll() { renderProducts(); renderDiscounts(); renderUsers(); }
   renderAll();
   loadAll();
+  window.setInterval(() => { if (!document.hidden) loadAll(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadAll(); });
 })();

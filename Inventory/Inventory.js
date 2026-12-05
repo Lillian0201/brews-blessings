@@ -32,7 +32,6 @@
         api("GET", "/inventory"),
         api("GET", "/inventory/movements")
       ]);
-      populateItemSelect();
       render();
     } catch (error) {
       flash(error.message, true);
@@ -48,34 +47,42 @@
     }
   }
 
-  function populateItemSelect() {
-    $("siItem").innerHTML =
-      `<option value="">Select an item</option>` +
-      items.map((item) => `<option value="${item.id}">${esc(item.name)}</option>`).join("");
-  }
-
-  function selectItem(id, { clearInputs = true, focusQuantity = true } = {}) {
+  function selectItem(id) {
     const parsedId = id === null || id === "" ? null : Number(id);
     selectedId = Number.isFinite(parsedId) && items.some((item) => item.id === parsedId)
       ? parsedId
       : null;
-    $("siItem").value = selectedId === null ? "" : String(selectedId);
     $("itemRows").querySelectorAll("tr[data-item-id]").forEach((row) => {
       row.classList.toggle("selected", Number(row.dataset.itemId) === selectedId);
     });
-
-    if (clearInputs) {
-      $("siQty").value = "";
-      $("siBatch").value = "";
-    }
-    if (focusQuantity) $("siQty").focus();
   }
 
-  async function saveStockIn() {
-    const ingredientId = selectedId;
-    const quantity = Number($("siQty").value);
-    const batchNo = $("siBatch").value.trim();
-    if (ingredientId === null) {
+  async function openStockIn() {
+    if (!items.length) {
+      await BBDialog.notify("No inventory items", "Add an item before recording stock-in.");
+      return;
+    }
+
+    const values = await BBDialog.form("Stock-in", [
+      {
+        key: "ingredientId",
+        label: "Inventory name",
+        required: true,
+        initial: selectedId === null ? "" : String(selectedId),
+        options: [
+          { value: "", label: "Select an item" },
+          ...items.map((item) => ({ value: String(item.id), label: item.name }))
+        ]
+      },
+      { key: "quantity", label: "Quantity", inputMode: "decimal", required: true, placeholder: "e.g. 1" },
+      { key: "batchNo", label: "Batch no.", required: true, placeholder: "e.g. B04" }
+    ], { okText: "Save stock-in" });
+    if (!values) return;
+
+    const ingredientId = Number(values.ingredientId);
+    const quantity = Number(values.quantity);
+    const batchNo = values.batchNo.trim();
+    if (!Number.isFinite(ingredientId) || !items.some((item) => item.id === ingredientId)) {
       await BBDialog.notify("Missing item", "Select an inventory item.");
       return;
     }
@@ -89,8 +96,7 @@
     }
     try {
       await api("POST", "/inventory/stock-in", { ingredientId, quantity, batchNo });
-      $("siQty").value = "";
-      $("siBatch").value = "";
+      selectedId = ingredientId;
       await refresh();
       flash("Stock-in saved.");
     } catch (error) {
@@ -230,13 +236,35 @@
     });
   }
 
+  function movementDay(iso) {
+    const raw = String(iso ?? "");
+    if (!raw) return "";
+    const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+    const value = hasTimezone ? raw : /T/i.test(raw) ? `${raw}Z` : `${raw}T00:00:00Z`;
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "";
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Manila",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(date);
+    const part = Object.fromEntries(parts.map(({ type, value: partValue }) => [type, partValue]));
+    return `${part.year}-${part.month}-${part.day}`;
+  }
+
   function renderMovementLog() {
-    $("moveRows").innerHTML = movements.length
-      ? movements.slice(0, 20).map((movement) =>
+    const month = $("movementMonth").value;
+    const filtered = movements.filter((movement) => {
+      const date = movementDay(movement.date);
+      return date && (!month || date.slice(0, 7) === month);
+    });
+    $("moveRows").innerHTML = filtered.length
+      ? filtered.map((movement) =>
           `<tr><td data-label="Date">${esc(fmtDate(movement.date))}</td><td data-label="Item">${esc(movement.item)}</td><td data-label="Type">${esc(movement.type)}</td>
            <td data-label="Quantity">${movement.qty}</td><td data-label="Batch no.">${esc(movement.batchNo || "—")}</td><td data-label="By">${esc(movement.by || "—")}</td></tr>`
         ).join("")
-      : `<tr><td colspan="6" class="empty">No movements yet.</td></tr>`;
+      : `<tr><td colspan="6" class="empty">${movements.length ? "No movements in this month." : "No movements yet."}</td></tr>`;
   }
 
   function render() {
@@ -256,7 +284,7 @@
           <td data-label="Actions" class="actions-cell"><button class="link" type="button" onclick="window.promptStockOut(${item.id}, '${esc(item.name).replace(/'/g, "\\'")}')">Stock-out</button></td>
         </tr>`).join("")
       : `<tr><td colspan="12" class="empty">No items match your search.</td></tr>`;
-    selectItem(selectedId, { clearInputs: false, focusQuantity: false });
+    selectItem(selectedId);
 
     const counts = { Available: 0, "Low-Stock": 0, "Out-of-Stock": 0 };
     items.forEach((item) => counts[item.status] = (counts[item.status] || 0) + 1);
@@ -268,7 +296,7 @@
   }
 
   window.promptStockOut = promptStockOut;
-  window.saveStockIn = saveStockIn;
+  window.openStockIn = openStockIn;
   window.addItem = addItem;
 
   $("itemRows").addEventListener("click", (event) => {
@@ -282,14 +310,15 @@
     event.preventDefault();
     selectItem(Number(row.dataset.itemId));
   });
-  $("siItem").addEventListener("change", () => {
-    selectItem($("siItem").value);
-  });
   $("search").addEventListener("input", render);
   $("search").addEventListener("keydown", handleScanEnter);
   $("scanBtn").addEventListener("click", () => $("search").focus());
+  const manilaToday = movementDay(new Date().toISOString());
+  $("movementMonth").value = manilaToday.slice(0, 7);
+  $("movementMonth").addEventListener("change", renderMovementLog);
   $("todayPill").textContent =
     "Today: " + new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  window.setInterval(refreshMovements, 30000);
+  window.setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   refresh();
 })();

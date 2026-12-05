@@ -1,4 +1,5 @@
 from typing import Annotated, Any
+from datetime import date
 
 from fastapi import APIRouter, Body, Depends, Query
 from fastapi.responses import JSONResponse
@@ -28,8 +29,9 @@ def list_orders_endpoint(
     _user: dict = Depends(get_current_user),
     limit: int | None = Query(default=None, ge=1, le=1000),
     include_items: bool = True,
+    order_date: date | None = Query(default=None, alias="date"),
 ) -> list[dict]:
-    return list_order_response(cur, include_items=include_items, limit=limit)
+    return list_order_response(cur, include_items=include_items, limit=limit, order_date=order_date)
 
 
 @router.get("/orders/{order_id}")

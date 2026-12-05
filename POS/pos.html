@@ -1,46 +1,18 @@
 <!DOCTYPE html>
 <html lang="en" class="page-loading">
-<<<<<<< HEAD
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Brews &amp; Blessings POS</title>
   <link rel="stylesheet" href="style.css">
-=======
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Order/POS | Brews & Blessings</title>
-
-  <link
-    href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap"
-    rel="stylesheet">
-
-  <link rel="stylesheet" href="style.css">
-
->>>>>>> origin/Dashboard
   <script src="../nav.js" defer></script>
   <script src="../api-client.js" defer></script>
   <script src="../ui-dialogs.js" defer></script>
 </head>
 
-<<<<<<< HEAD
 <body>
   <div class="app">
-=======
-<script>
-  window.addEventListener("load", function () {
-    document.documentElement.classList.remove("page-loading");
-  });
-</script>
-
-<body>
-  <main>
-    <div class="top">
-      <h1>Order/POS</h1>
-<div class="pill" id="lowPill">Stock alerts: 0</div>    </div>
->>>>>>> origin/Dashboard
 
     <main class="main">
       <!-- POS -->
@@ -129,74 +101,9 @@
     </main>
   </div>
 
-<<<<<<< HEAD
   <!-- Customize drink -->
   <div class="backdrop hidden" id="customModal">
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="customTitle">
-=======
-      <section class="card">
-        <h2>Order form</h2>
-
-        <label for="customer">Customer name</label>
-        <input class="input" id="customer" type="text" maxlength="60" autocomplete="off">
-
-        <div class="row">
-          <div>
-            <label for="ono">Order no.</label>
-            <input class="input locked" id="ono" readonly aria-readonly="true" title="Generated automatically">
-          </div>
-          <div>
-            <label for="dt">Date and Time</label>
-            <input class="input locked" id="dt" readonly aria-readonly="true" title="Generated automatically">
-          </div>
-        </div>
-
-        <label class="items-label">Items</label>
-        <div class="items" id="items"></div>
-
-        <div class="line"><span>Subtotal</span><span id="subtotal">₱0</span></div>
-
-        <div class="line edit">
-          <label class="plain" for="discount">Discount</label>
-          <div class="amt">
-            <small class="hint" id="discHint"></small>
-            <select class="input" id="discount" aria-label="Choose a discount">
-              <option value="">No discount</option>
-            </select>
-          </div>
-        </div>
-
-    <div class="line total"><span>Total</span><span id="total">₱0</span></div>
-
-    <div class="row">
-      <div>
-        <label for="payment">Payment</label>
-        <input class="input locked" id="payment" value="Cash" readonly aria-readonly="true">
-      </div>
-      <div>
-        <label for="tendered">Amount tendered</label>
-        <div class="money">
-          <span aria-hidden="true">₱</span>
-          <input class="input" id="tendered" type="number" min="0" step="any" inputmode="decimal" placeholder="0">
-        </div>
-      </div>
-    </div>
-
-    <div class="change" id="change">Change: ₱0</div>
-    <p class="msg" id="formMsg" role="alert"></p>
-
-    <div class="actions">
-      <button type="button" class="btn cancel" id="cancelBtn">Cancel order</button>
-      <button type="button" class="btn pay" id="payBtn">Place order/Pay</button>
-    </div>
-    </section>
-    </div>
-  </main>
-
-  <!-- Customize a product -->
-  <dialog class="modal" id="customDialog" aria-labelledby="cName">
-    <div class="modal-body">
->>>>>>> origin/Dashboard
       <div class="modal-head">
         <div>
           <h2 id="customTitle">Drink</h2>
@@ -250,7 +157,6 @@
     </section>
   </div>
 
-<<<<<<< HEAD
   <!-- Details / receipt -->
   <div class="backdrop hidden" id="detailsModal">
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="detailsTitle">
@@ -270,7 +176,7 @@
       <div class="modal-head">
         <div>
           <h2 id="stockTitle">Stock alerts</h2>
-          <p class="hint">Sample list only. Not yet connected to Inventory.</p>
+          <p class="hint">Live alerts from inventory. View only.</p>
         </div><button class="x" data-close="stockModal" type="button" aria-label="Close">×</button>
       </div>
       <div id="stockList"></div>
@@ -297,8 +203,5 @@
   <script src="script.js"></script>
   <script>window.addEventListener("load", function () { document.documentElement.classList.remove("page-loading"); });</script>
 </body>
-=======
-  <div class="toast" id="toast" popover="manual" role="status" aria-live="polite"></div>
->>>>>>> origin/Dashboard
 
 </html>

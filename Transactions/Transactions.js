@@ -52,15 +52,8 @@
   async function refresh() {
     try {
       const params = new URLSearchParams({ limit: '1000' });
-      const from = state.dateFrom || (state.month ? `${state.month}-01` : '');
-      let to = state.dateTo;
-      if (!to && state.month) {
-        const [year, month] = state.month.split('-').map(Number);
-        to = `${year}-${String(month).padStart(2, '0')}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
-      }
-      if (from) params.set('date_from', from);
-      if (to) params.set('date_to', to);
-      if (state.payment) params.set('payment', state.payment);
+      if (state.dateFrom) params.set('date_from', state.dateFrom);
+      if (state.dateTo) params.set('date_to', state.dateTo);
       if (state.search.trim()) params.set('q', state.search.trim());
       normalize(await api('GET', `/transactions?${params.toString()}`));
       loadError = '';
@@ -108,10 +101,7 @@
   }
 
   /* ---------- UI state ---------- */
-  const now = new Date();
-  const monthValue = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const state = { tab: 'sales', selected: null, search: '', payment: '', month: monthValue, dateFrom: '', dateTo: '' };
-  $('#monthFilter').value = monthValue;
+  const state = { tab: 'sales', selected: null, search: '', dateFrom: '', dateTo: '' };
 
   const COLUMNS = {
     sales: [
@@ -194,8 +184,7 @@
       const searchable = state.tab === 'refundvoid'
         ? `${row.reference} ${row.recordType} ${row.reason || ''} ${row.products}`.toLowerCase()
         : `${row.saleNo} ${row.orderNo}`.toLowerCase();
-      return (!q || searchable.includes(q)) &&
-        (state.tab === 'refundvoid' || !state.payment || row.payment === state.payment);
+      return !q || searchable.includes(q);
     });
 
     $('#txBody').innerHTML = rows.map(row => {
@@ -433,13 +422,7 @@
     $$('.tab').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; renderTabs(); renderTable(); }));
 
     $('#searchBox').addEventListener('input', e => { state.search = e.target.value; refresh(); });
-    $('#paymentFilter').addEventListener('change', e => { state.payment = e.target.value; refresh(); });
-    $('#monthFilter').addEventListener('change', e => {
-      state.month = e.target.value; state.dateFrom = ''; state.dateTo = '';
-      $('#dateFrom').value = ''; $('#dateTo').value = ''; refresh();
-    });
     const onDateRangeChange = () => {
-      state.month = ''; $('#monthFilter').value = '';
       state.dateFrom = $('#dateFrom').value; state.dateTo = $('#dateTo').value;
       if (state.dateFrom && state.dateTo && state.dateFrom > state.dateTo) {
         showError('#dateFilterError', 'The start date must be before the end date.'); return;
@@ -449,8 +432,8 @@
     $('#dateFrom').addEventListener('change', onDateRangeChange);
     $('#dateTo').addEventListener('change', onDateRangeChange);
     $('#clearDateFilter').addEventListener('click', () => {
-      state.month = monthValue; state.dateFrom = ''; state.dateTo = '';
-      $('#monthFilter').value = monthValue; $('#dateFrom').value = ''; $('#dateTo').value = '';
+      state.dateFrom = ''; state.dateTo = '';
+      $('#dateFrom').value = ''; $('#dateTo').value = '';
       showError('#dateFilterError', ''); refresh();
     });
 
@@ -494,5 +477,12 @@
     if (!window.BBNav) { console.error('nav.js did not load. Check the script path in Transactions.html.'); return; }
     if (!BBNav.mount('tx')) return;
     wire(); renderAll(); refresh();
+    const hasFormDraft = () => ['refundSale', 'refundItem', 'refundAmount', 'refundReason', 'voidSale', 'voidReason']
+      .some(id => { const field = $('#' + id); return field && field.value; });
+    const safeRefresh = () => {
+      if (!document.hidden && !busy && !document.querySelector('dialog[open]') && !hasFormDraft()) refresh();
+    };
+    window.setInterval(safeRefresh, 20000);
+    document.addEventListener('visibilitychange', safeRefresh);
   });
 })();

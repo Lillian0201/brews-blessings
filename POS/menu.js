@@ -14,16 +14,10 @@ const SWEETNESS = [
 ];
 
 const CATEGORIES = [
-<<<<<<< HEAD
   { id: "coffee", label: "Coffee" },
   { id: "noncoffee", label: "Non-Coffee" },
   { id: "refreshers", label: "Refreshers" },
   { id: "hot", label: "Hot Drinks" }
-=======
-  { id: "coffee",     label: "Coffee",     espresso: true },
-  { id: "noncoffee",  label: "Non-Coffee", espresso: false },
-  { id: "refreshers", label: "Refreshers", espresso: false }
->>>>>>> origin/Dashboard
 ];
 
 function item(cat, name, classic, grandeur, hot, emoji = "🥤") {
@@ -38,15 +32,8 @@ function item(cat, name, classic, grandeur, hot, emoji = "🥤") {
   };
 }
 
-// Stock alerts shown at the top of the POS (sample data from the UI/UX design; edit as needed).
-const STOCK_ALERTS = [
-  { name: "Fresh milk", level: "Low" },
-  { name: "16oz cups", level: "Out" }
-];
-
 const MENU = [
   // Coffee
-<<<<<<< HEAD
   item("coffee", "Americano", 80, 110, 60, "☕"),
   item("coffee", "Cafe Latte", 120, 150, 110, "🥛"),
   item("coffee", "Caramel Latte", 120, 150, 115, "🧋"),
@@ -77,43 +64,6 @@ const MENU = [
   item("refreshers", "Green Apple Fizz", 69, 89, null, "🍏"),
   item("refreshers", "Lychee Fizz", 69, 89, null, "🍹"),
   item("refreshers", "Strawberry Fizz", 69, 89, null, "🍓")
-=======
-  item("coffee", "Americano", 80, 110, 60),
-  item("coffee", "Cafe Latte", 120, 150, 110),
-  item("coffee", "Caramel Latte", 120, 150, 115),
-  item("coffee", "Caramel Macchiato", 130, 160, 125),
-  item("coffee", "Caramelized Mocha", 130, 160, 125),
-  item("coffee", "Dirty Matcha", 130, 160, 125),
-  item("coffee", "Hazelnut Latte", 120, 150, 115),
-  item("coffee", "Salted Caramel Latte", 120, 150, 115),
-  item("coffee", "Spanish Latte", 130, 160, 125),
-  item("coffee", "Tres Leche Latte", 130, 160, 125),
-  item("coffee", "White Mocha Latte", 130, 160, 125),
-  item("coffee", "Biscoff Latte", 165, 205, 160),
-
-  // Non-Coffee
-  item("noncoffee", "Blueberry Milk", 110, 140, 105),
-  item("noncoffee", "Caramel Milk", 110, 140, 105),
-  item("noncoffee", "Chocolate Milk", 110, 140, 105),
-  item("noncoffee", "Strawberry Milk", 110, 140, 105),
-  item("noncoffee", "Oreo Milk", 110, 140, 105),
-  item("noncoffee", "Matcha Milk", 120, 150, 115),
-  item("noncoffee", "Strawberry Matcha", 120, 150, 115),
-  item("noncoffee", "Strawberry Cocoa", 120, 150, 115),
-  item("noncoffee", "Milky Berry Oreo", 120, 150, 115),
-
-
-  // Refreshers (Classic and Grandeur only)
-  item("refreshers", "Blueberry Fizz", 69, 89),
-  item("refreshers", "Green Apple Fizz", 69, 89),
-  item("refreshers", "Lychee Fizz", 69, 89),
-  item("refreshers", "Mango Fizz", 69, 89),
-  item("refreshers", "Strawberry Fizz", 69, 89),
-  item("refreshers", "Passion Fruit Fizz", 69, 89),
-  item("refreshers", "Mango Passion", 110, 140),
-  item("refreshers", "Paradise Coconut", 140, 170),
-  item("refreshers", "Pink Berry Drink", 140, 170)
->>>>>>> origin/Dashboard
 ];
 
 MENU.forEach(drink => {
@@ -136,6 +86,39 @@ const HOT_MENU = MENU
   }));
 
 const ALL_PRODUCTS = [...MENU, ...HOT_MENU];
+const MENU_PRODUCT_IMAGES = new Map();
+
+function syncMenuFromDatabase(products) {
+  const categoryId = { Coffee: "coffee", "Non-Coffee": "noncoffee", Refreshers: "refreshers", Hot: "hot" };
+  const slug = name => String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const next = [];
+  products.filter(p => p.available !== false && p.stockAvailable !== false).forEach(p => {
+    if (p.productImage) MENU_PRODUCT_IMAGES.set(String(p.id), p.productImage);
+    const base = MENU.find(item => item.name.toLowerCase() === p.name.toLowerCase());
+    const cat = categoryId[p.category];
+    if (!cat || !p.prices) return;
+    const imageKey = base?.id || slug(p.name);
+    const regular = {
+      id: `db-${p.id}`, productId: Number(p.id), cat, name: p.name,
+      emoji: base?.emoji || "🥤", prices: { Classic: Number(p.prices.Classic ?? p.price) },
+      imageKey, productImage: MENU_PRODUCT_IMAGES.get(String(p.id)), isHot: false
+    };
+    if (p.prices.Grandeur != null) regular.prices.Grandeur = Number(p.prices.Grandeur);
+    if (cat === "hot") {
+      regular.id = `db-hot-${p.id}`; regular.cat = "hot"; regular.isHot = true;
+      regular.prices = { Hot: Number(p.prices.Hot ?? p.price) };
+      regular.name = `${p.name} (Hot)`;
+      next.push(regular);
+      return;
+    }
+    next.push(regular);
+    if (p.prices.Hot != null && cat === "coffee") {
+      next.push({ ...regular, id: `db-hot-${p.id}`, cat: "hot", name: `${p.name} (Hot)`,
+        baseName: p.name, isHot: true, prices: { Hot: Number(p.prices.Hot) } });
+    }
+  });
+  ALL_PRODUCTS.splice(0, ALL_PRODUCTS.length, ...next);
+}
 
 const CATEGORY_LABELS = {
   coffee: "Coffee",

@@ -19,8 +19,7 @@
     <div class="tabs" role="tablist" aria-label="Transaction views">
       <button class="tab is-active" role="tab" aria-selected="true" data-tab="sales">Sales</button>
       <button class="tab" role="tab" aria-selected="false" data-tab="discounts">Discounts</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="voided">Voided</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="refunded">Refunded</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="refundvoid">Refund / Void</button>
     </div>
 
     <div class="grid">
@@ -30,25 +29,30 @@
         <div class="card-head">
           <h2 id="tableTitle">Sale Transaction</h2>
           <div class="filters">
-            <input type="search" id="searchBox" placeholder="Search sale #, order #" aria-label="Search transactions">
-            <select id="paymentFilter" aria-label="Filter by payment method">
+            <label class="field"><span>Month</span><input type="month" id="monthFilter" aria-label="Filter by month"></label>
+            <label class="field"><span>From</span><input type="date" id="dateFrom" aria-label="From date" title="From date"></label>
+            <label class="field"><span>To</span><input type="date" id="dateTo" aria-label="To date" title="To date"></label>
+            <button type="button" class="btn btn-soft btn-clear-filter" id="clearDateFilter">Clear dates</button>
+            <label class="field field-search"><span>Search</span><input type="search" id="searchBox" placeholder="Search sale #, order #" aria-label="Search transactions"></label>
+            <label class="field field-payment"><span>Payment</span><select id="paymentFilter" aria-label="Filter by payment method">
               <option value="">All payments</option>
               <option value="Cash">Cash</option>
               <option value="GCash">GCash</option>
-            </select>
+            </select></label>
           </div>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="tableTitle">
           <table id="txTable">
             <thead id="txHead"></thead>
             <tbody id="txBody"></tbody>
           </table>
         </div>
+        <p class="form-error" id="dateFilterError" role="alert" hidden></p>
         <p class="empty" id="emptyMsg" hidden></p>
       </section>
 
       <!-- MIDDLE: refund -->
-      <section class="card" aria-labelledby="refundTitle">
+      <section class="card card-form" aria-labelledby="refundTitle">
         <h2 id="refundTitle">Refund Report</h2>
         <form id="refundForm" novalidate>
           <label for="refundSale">Sale</label>
@@ -88,7 +92,7 @@
       </section>
 
       <!-- RIGHT: void -->
-      <section class="card" aria-labelledby="voidTitle">
+      <section class="card card-form card-void" aria-labelledby="voidTitle">
         <h2 id="voidTitle">Void Transaction</h2>
         <form id="voidForm" novalidate>
           <label for="voidSale">Sale</label>
@@ -116,6 +120,11 @@
         <button value="ok" class="btn btn-brown" id="confirmOk">Confirm</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="detailsDialog" class="details-dialog">
+    <div class="details-head"><h3>Transaction Details</h3><button type="button" class="btn btn-soft" id="closeDetails">Close</button></div>
+    <div id="detailsContent" class="details-content"></div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

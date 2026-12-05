@@ -18,6 +18,8 @@ from users.router import router as users_router
 from inventory.router import router as inventory_router
 from pos.router import router as pos_router
 from dashboard.router import router as dashboard_router
+from discounts.router import router as discounts_router
+from costings.router import router as costings_router
 
 
 @asynccontextmanager
@@ -55,6 +57,8 @@ app.include_router(users_router)
 app.include_router(inventory_router)
 app.include_router(pos_router)
 app.include_router(dashboard_router)
+app.include_router(discounts_router)
+app.include_router(costings_router)
 
 
 @app.get("/api/health")

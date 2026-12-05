@@ -394,7 +394,7 @@ label.check input {
   min-height: 0;
 }
 
-/* section visibility: one section at a time, except desktop shows Products + Discounts together */
+/* Show only the section selected in the settings tabs. */
 #panels>section {
   display: none;
 }
@@ -407,12 +407,6 @@ label.check input {
 }
 
 @media (min-width: 1025px) {
-
-  #panels[data-show="products"] #cardDiscounts,
-  #panels[data-show="discounts"] #cardProducts {
-    display: block;
-  }
-
   #panels[data-show="users"],
   #panels[data-show="backup"] {
     grid-template-columns: minmax(0, 720px);

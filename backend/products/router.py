@@ -7,6 +7,7 @@ from psycopg2.extras import RealDictCursor
 from products.service import (
     add_product_service,
     delete_product_service,
+    get_product_response,
     list_product_response,
     update_product_service,
 )
@@ -22,9 +23,20 @@ def list_products_endpoint(
     request: Request,
     cur: Annotated[RealDictCursor, Depends(get_cursor)],
     available: str | None = None,
+    include_images: bool = False,
 ) -> list[dict]:
     get_current_user(request, cur)
-    return list_product_response(cur, True if available == "true" else None)
+    return list_product_response(cur, True if available == "true" else None, include_images)
+
+
+@router.get("/products/{product_id}")
+def get_product_endpoint(
+    product_id: int,
+    request: Request,
+    cur: Annotated[RealDictCursor, Depends(get_cursor)],
+) -> dict:
+    get_current_user(request, cur)
+    return get_product_response(cur, product_id)
 
 
 @router.post("/products", status_code=201)

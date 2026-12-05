@@ -44,8 +44,18 @@ def order_row(row: dict) -> dict:
     }
 
 
-def list_order_response(cur) -> list[dict]:
-    return [order_row(row) for row in list_orders(cur)]
+def list_order_response(cur, include_items: bool = True, limit: int | None = None) -> list[dict]:
+    rows = list_orders(cur, limit)
+    result = []
+    for row in rows:
+        items = [{
+            "name": item["itemname"],
+            "qty": item["quantity"],
+            "price": num(item["unitprice"]),
+            "customization": item["customization"],
+        } for item in list_order_items(cur, row["orderid"])] if include_items else []
+        result.append({**order_row(row), "items": items})
+    return result
 
 
 def get_order_response(cur, order_id: int) -> dict:

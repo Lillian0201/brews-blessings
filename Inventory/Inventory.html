@@ -25,7 +25,7 @@
       <input type="text" id="search" placeholder="Search item or scan barcode">
       <button class="btn ghost" id="scanBtn" title="Scan a barcode into the search box, then press Enter">Scan barcode</button>
       <button class="btn" onclick="document.getElementById('siItem').focus()">+ Stock-in</button>
-      <button class="btn ghost" onclick="addItem()">+ Add item</button>
+      <button class="btn ghost" id="addItemBtn" type="button" onclick="addItem()">+ Add item</button>
     </div>
 
     <section class="cards">
@@ -65,31 +65,38 @@
 
       <section class="panel">
         <h3>Stock-in form</h3>
-        <label>Inventory name</label>
-        <select id="siItem"></select>
-        <div class="row">
-          <div>
-            <label>Quantity</label>
-            <input type="number" id="siQty" min="1" step="1">
+        <form class="stock-form" id="stockInForm">
+          <label for="siItem">Inventory name</label>
+          <select id="siItem" required></select>
+          <div class="row">
+            <div>
+              <label for="siQty">Quantity</label>
+              <input type="number" id="siQty" min="0.001" step="any" inputmode="decimal" required>
+            </div>
+            <div>
+              <label for="siBatch">Batch no.</label>
+              <input type="text" id="siBatch" maxlength="45" placeholder="e.g. B04" required>
+            </div>
           </div>
-          <div>
-            <label>Batch no.</label>
-            <input type="text" id="siBatch" placeholder="e.g. B04">
-          </div>
-        </div>
-        <button class="btn full" onclick="saveStockIn()">Save stock-in</button>
-        <p class="msg" id="msg"></p>
+          <button class="btn full" id="saveStockIn" type="button" onclick="saveStockIn()">Save stock-in</button>
+          <p class="msg" id="msg" role="status" aria-live="polite"></p>
+        </form>
       </section>
     </div>
   </main>
 </div>
+
+
 <script src="../api-client.js"></script>
 <script src="Inventory.js"></script>
 <script>
   (function () {
     // shared sidebar + login check (same as the other pages)
     const user = BBNav.mount('inv');
-    if (user) document.getElementById('userPill').textContent = 'Logged in: ' + user.role;
+    if (user) {
+      document.getElementById('userPill').textContent = 'Logged in: ' + user.role;
+      if (user.role !== 'Owner') document.getElementById('addItemBtn').hidden = true;
+    }
   })();
 </script>
 </body>

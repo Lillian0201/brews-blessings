@@ -14,16 +14,10 @@ const SWEETNESS = [
 ];
 
 const CATEGORIES = [
-<<<<<<< HEAD
   { id: "coffee", label: "Coffee" },
   { id: "noncoffee", label: "Non-Coffee" },
   { id: "refreshers", label: "Refreshers" },
   { id: "hot", label: "Hot Drinks" }
-=======
-  { id: "coffee",     label: "Coffee",     espresso: true },
-  { id: "noncoffee",  label: "Non-Coffee", espresso: false },
-  { id: "refreshers", label: "Refreshers", espresso: false }
->>>>>>> origin/Dashboard
 ];
 
 function item(cat, name, classic, grandeur, hot, emoji = "🥤") {
@@ -38,15 +32,8 @@ function item(cat, name, classic, grandeur, hot, emoji = "🥤") {
   };
 }
 
-// Stock alerts shown at the top of the POS (sample data from the UI/UX design; edit as needed).
-const STOCK_ALERTS = [
-  { name: "Fresh milk", level: "Low" },
-  { name: "16oz cups", level: "Out" }
-];
-
 const MENU = [
   // Coffee
-<<<<<<< HEAD
   item("coffee", "Americano", 80, 110, 60, "☕"),
   item("coffee", "Cafe Latte", 120, 150, 110, "🥛"),
   item("coffee", "Caramel Latte", 120, 150, 115, "🧋"),
@@ -77,43 +64,6 @@ const MENU = [
   item("refreshers", "Green Apple Fizz", 69, 89, null, "🍏"),
   item("refreshers", "Lychee Fizz", 69, 89, null, "🍹"),
   item("refreshers", "Strawberry Fizz", 69, 89, null, "🍓")
-=======
-  item("coffee", "Americano", 80, 110, 60),
-  item("coffee", "Cafe Latte", 120, 150, 110),
-  item("coffee", "Caramel Latte", 120, 150, 115),
-  item("coffee", "Caramel Macchiato", 130, 160, 125),
-  item("coffee", "Caramelized Mocha", 130, 160, 125),
-  item("coffee", "Dirty Matcha", 130, 160, 125),
-  item("coffee", "Hazelnut Latte", 120, 150, 115),
-  item("coffee", "Salted Caramel Latte", 120, 150, 115),
-  item("coffee", "Spanish Latte", 130, 160, 125),
-  item("coffee", "Tres Leche Latte", 130, 160, 125),
-  item("coffee", "White Mocha Latte", 130, 160, 125),
-  item("coffee", "Biscoff Latte", 165, 205, 160),
-
-  // Non-Coffee
-  item("noncoffee", "Blueberry Milk", 110, 140, 105),
-  item("noncoffee", "Caramel Milk", 110, 140, 105),
-  item("noncoffee", "Chocolate Milk", 110, 140, 105),
-  item("noncoffee", "Strawberry Milk", 110, 140, 105),
-  item("noncoffee", "Oreo Milk", 110, 140, 105),
-  item("noncoffee", "Matcha Milk", 120, 150, 115),
-  item("noncoffee", "Strawberry Matcha", 120, 150, 115),
-  item("noncoffee", "Strawberry Cocoa", 120, 150, 115),
-  item("noncoffee", "Milky Berry Oreo", 120, 150, 115),
-
-
-  // Refreshers (Classic and Grandeur only)
-  item("refreshers", "Blueberry Fizz", 69, 89),
-  item("refreshers", "Green Apple Fizz", 69, 89),
-  item("refreshers", "Lychee Fizz", 69, 89),
-  item("refreshers", "Mango Fizz", 69, 89),
-  item("refreshers", "Strawberry Fizz", 69, 89),
-  item("refreshers", "Passion Fruit Fizz", 69, 89),
-  item("refreshers", "Mango Passion", 110, 140),
-  item("refreshers", "Paradise Coconut", 140, 170),
-  item("refreshers", "Pink Berry Drink", 140, 170)
->>>>>>> origin/Dashboard
 ];
 
 MENU.forEach(drink => {
@@ -135,7 +85,7 @@ const HOT_MENU = MENU
     isHot: true
   }));
 
-const ALL_PRODUCTS = [...MENU, ...HOT_MENU];
+let ALL_PRODUCTS = [...MENU, ...HOT_MENU];
 
 const CATEGORY_LABELS = {
   coffee: "Coffee",

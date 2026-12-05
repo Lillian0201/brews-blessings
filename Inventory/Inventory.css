@@ -5,5 +5,7 @@
 @media(min-width:601px) and (max-width:760px){.content{padding:18px}.table-wrap table{min-width:900px}}
 
 #itemRows tr[data-item-id].selected{background:#f5efe2;border-color:var(--teal)}#itemRows tr[data-item-id]:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.movement-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.movement-head h3{margin:0}.movement-filters{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.movement-filters label{display:flex;align-items:center;gap:8px;color:var(--ink-soft);font-size:12px;font-weight:700}.movement-filters input,.movement-filters select{height:38px;padding:0 10px;border:1px solid var(--input-line);border-radius:9px;background:#fff;color:var(--ink);font:inherit}.movement-filters input{width:96px}.movement-filters select{width:140px}.movement-filters .btn{min-height:38px;padding:6px 14px}
+@media(max-width:600px){.movement-head{align-items:flex-start}.movement-filters{width:100%;justify-content:space-between}.movement-filters label{flex:1;justify-content:space-between}.movement-filters input,.movement-filters select{flex:1;min-width:0}.movement-filters .btn{flex:0 0 auto}}
 
 button.link{background:transparent;border:0;color:var(--teal);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px 0}button.link:focus-visible{outline:2px solid var(--teal);outline-offset:2px}

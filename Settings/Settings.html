@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Settings | Brews & Blessings</title>
   <link rel="stylesheet" href="Settings.css">
+  <link rel="stylesheet" href="../theme.css">
   <script src="../ui-dialogs.js"></script>
   <script src="../nav.js"></script>
 </head>
@@ -155,6 +156,16 @@
                 min="0" step="0.01" inputmode="decimal" placeholder="8"></div>
             <div class="form-group"><label class="check"><input type="checkbox" id="prodAvail" checked> Available on the
                 menu</label></div>
+          </div>
+          <div class="form-group product-image-field">
+            <label for="prodImageFile">Menu image</label>
+            <input type="file" id="prodImageFile" accept="image/jpeg,image/png,image/webp">
+            <p class="hint">Choose a JPG, PNG or WebP image up to 2 MB. This image appears on the POS menu.</p>
+            <div class="product-image-preview-wrap">
+              <img id="prodImagePreview" alt="Product image preview" hidden>
+              <span id="prodImagePlaceholder">No image selected</span>
+            </div>
+            <button type="button" class="btn btn-link" id="clearProdImage">Remove image</button>
           </div>
           <div class="form-error" id="prodError" role="alert" hidden></div>
         </div>

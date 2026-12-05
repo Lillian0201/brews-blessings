@@ -81,14 +81,17 @@
   const localISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
   const monthFilter = $('monthFilter');
-  monthFilter.value = localISO(new Date()).slice(0, 7);   // local month, not UTC
+  const yearFilter = $('yearFilter');
+  const now = new Date();
+  monthFilter.value = String(now.getMonth() + 1);
+  yearFilter.value = String(now.getFullYear());
+  let appliedMonth = `${yearFilter.value}-${String(monthFilter.value).padStart(2, '0')}`;
 
   let loadError = '';
 
   function filtered() {
-    const m = monthFilter.value;
     return expenses
-      .filter(e => !m || String(e.date).startsWith(m))
+      .filter(e => !appliedMonth || String(e.date).startsWith(appliedMonth))
       .sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }
 
@@ -134,7 +137,19 @@
     }
     renderExpenses();
   }
-  monthFilter.addEventListener('change', renderExpenses);
+  $('filterExpenseBtn').addEventListener('click', () => {
+    const year = yearFilter.value.trim();
+    if (!/^\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > 9999) {
+      yearFilter.setCustomValidity('Enter a year between 1900 and 9999.');
+      yearFilter.reportValidity();
+      return;
+    }
+    yearFilter.setCustomValidity('');
+    appliedMonth = monthFilter.value
+      ? `${year}-${String(monthFilter.value).padStart(2, '0')}`
+      : `${year}-`;
+    renderExpenses();
+  });
 
   // --- Add Expense modal ---
   const expenseModal = $('expenseModal');
@@ -167,7 +182,9 @@
       $('expAmount').value = '';
       $('expDesc').value = '';
       hideModal(expenseModal);
-      if (date.slice(0, 7) !== monthFilter.value) monthFilter.value = date.slice(0, 7); // show the new row
+      monthFilter.value = String(Number(date.slice(5, 7)));
+      yearFilter.value = date.slice(0, 4);
+      appliedMonth = date.slice(0, 7);
       await loadExpenses();
     } catch (err) {
       // Keep everything the user typed; just tell them what went wrong.
@@ -480,22 +497,67 @@
     }
   };
 
-  // Costing edits / new products are kept in this browser
-  // (there is no costing endpoint on the server yet).
-  const CUSTOM_KEY = 'bb_custom_recipes';
-  try {
-    Object.assign(recipes, JSON.parse(localStorage.getItem(CUSTOM_KEY) || '{}'));
-  } catch { /* ignore corrupted / unavailable storage */ }
-  function saveCustomRecipes() {
-    try {
-      const custom = {};
-      Object.keys(recipes).forEach(k => { if (recipes[k].custom) custom[k] = recipes[k]; });
-      localStorage.setItem(CUSTOM_KEY, JSON.stringify(custom));
-    } catch { /* storage unavailable */ }
+  // Costings are read from the database. Import older browser-only costings once,
+  // then remove that browser copy after the database confirms each save.
+  const LEGACY_COSTING_KEY = 'bb_custom_recipes';
+  function costingPayload(name, recipe) {
+    return {
+      productName: name,
+      category: recipe.category,
+      sellingPrice: recipe.sellingPrice,
+      packingCost: recipe.packingCost,
+      ingredients: recipe.ingredients.map(ingredient => {
+        const match = String(ingredient.qty || '').match(/^([\d.]+)\s*(.*)$/);
+        return {
+          name: ingredient.name,
+          quantity: ingredient.quantity ?? (match ? Number(match[1]) : 0),
+          unit: ingredient.unit ?? (match ? match[2] : ''),
+          costPerUnit: ingredient.costPerUnit
+        };
+      })
+    };
+  }
+  function applySavedCosting(row) {
+    recipes[row.productName] = {
+      category: row.category,
+      sellingPrice: Number(row.sellingPrice),
+      packingCost: Number(row.packingCost),
+      custom: true,
+      ingredients: row.ingredients.map(ingredient => ({
+        name: ingredient.name,
+        qty: ingredient.qty,
+        costPerUnit: Number(ingredient.costPerUnit),
+        subtotal: Number(ingredient.subtotal)
+      }))
+    };
+  }
+  async function loadSavedCostings() {
+    const saved = await api('GET', '/costings');
+    const known = new Set(saved.map(row => row.productName.toLowerCase()));
+    let migrationComplete = true;
+    let legacy = {};
+    try { legacy = JSON.parse(localStorage.getItem(LEGACY_COSTING_KEY) || '{}'); }
+    catch { legacy = {}; }
+    for (const [name, recipe] of Object.entries(legacy)) {
+      if (known.has(name.toLowerCase())) continue;
+      try {
+        const row = await api('POST', '/costings', costingPayload(name, recipe));
+        saved.push(row);
+        known.add(name.toLowerCase());
+      } catch (error) {
+        migrationComplete = false;
+        console.warn(`Could not migrate the saved costing for ${name}:`, error);
+      }
+    }
+    if (migrationComplete) {
+      try { localStorage.removeItem(LEGACY_COSTING_KEY); } catch { /* local storage may be unavailable */ }
+    }
+    saved.forEach(applySavedCosting);
   }
 
   const recipeIngTotal = r => r.ingredients.reduce((s, i) => s + i.subtotal, 0);
   const recipeCost = r => recipeIngTotal(r) + r.packingCost;
+  let selectedCostingName = null;
 
   // ---------- Cost per drink table (dashboard) ----------
   function renderDrinks() {
@@ -503,8 +565,9 @@
     $('drinkTableBody').innerHTML = names.map(n => {
       const r = recipes[n], cost = recipeCost(r);
       const pct = r.sellingPrice ? Math.round((r.sellingPrice - cost) / r.sellingPrice * 100) : 0;
-      return `<tr><td>${esc(n)}</td><td>${money(cost)}</td><td>${money(r.sellingPrice)}</td><td class="text-right">${pct}%</td></tr>`;
+      return `<tr data-product="${esc(n)}" tabindex="0" aria-selected="${n === selectedCostingName}"><td>${esc(n)}</td><td>${money(cost)}</td><td>${money(r.sellingPrice)}</td><td class="text-right">${pct}%</td></tr>`;
     }).join('');
+    $('editCostingBtn').disabled = !selectedCostingName || !recipes[selectedCostingName];
     const avg = names.reduce((s, n) => s + recipeCost(recipes[n]), 0) / (names.length || 1);
     $('kpiAvg').textContent = money(avg);
     $('kpiAvgSub').textContent = `across ${names.length} drinks`;
@@ -607,9 +670,39 @@
   [packingInput, priceInput].forEach(i => i.addEventListener('input', recalc));
   $('clearCostingBtn').addEventListener('click', () => loadProduct(productSelect.value));
 
-  // Opening from the button keeps the draft.
-  $('openCostingBtn').addEventListener('click', () => showModal(costingModal, 'productSelect'));
-  costingForm.addEventListener('submit', e => {
+  // Add starts a new costing; Edit loads the selected row into the same form.
+  $('openCostingBtn').addEventListener('click', () => {
+    $('costingModalTitle').textContent = 'Add Product Costing';
+    $('saveCostingBtn').textContent = 'Save Costing';
+    productSelect.disabled = false;
+    populateProducts(NEW);
+    loadProduct(NEW);
+    showModal(costingModal, 'productSelect');
+  });
+  $('editCostingBtn').addEventListener('click', () => {
+    const name = selectedCostingName;
+    if (!name || !recipes[name]) return;
+    $('costingModalTitle').textContent = `Edit Product Costing: ${name}`;
+    $('saveCostingBtn').textContent = 'Save Changes';
+    populateProducts(name);
+    productSelect.disabled = true;
+    loadProduct(name);
+    showModal(costingModal, 'packingCost');
+  });
+  $('drinkTableBody').addEventListener('click', e => {
+    const row = e.target.closest('tr[data-product]');
+    if (!row) return;
+    selectedCostingName = row.dataset.product;
+    renderDrinks();
+  });
+  $('drinkTableBody').addEventListener('keydown', e => {
+    const row = e.target.closest('tr[data-product]');
+    if (!row || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    selectedCostingName = row.dataset.product;
+    renderDrinks();
+  });
+  costingForm.addEventListener('submit', async e => {
     e.preventDefault();
     const err = $('costingError');
     const isNew = productSelect.value === NEW;
@@ -623,24 +716,43 @@
     if (ings.some(i => !i.name || !(i.q > 0) || i.cpuRaw === '')) return showError(err, 'Every ingredient needs a name, a quantity and a cost per unit.');
     showError(err, '');
 
-    recipes[name] = {
-      category: isNew ? $('pcCategory').value : recipes[name].category,
-      sellingPrice: price,
-      packingCost: num(packingInput.value),
-      custom: true,
-      ingredients: ings.map(i => ({ name: i.name, qty: `${i.q} ${i.unit}`.trim(), costPerUnit: i.costPerUnit, subtotal: i.subtotal }))
-    };
-    saveCustomRecipes();
-    populateProducts(name);
-    loadProduct(name);          // saved -> form shows the saved values
-    renderDrinks();
-    hideModal(costingModal);
-    BBDialog.notify('Costing saved', `Product costing for ${name} saved successfully!`);
+    const saveButton = $('saveCostingBtn');
+    saveButton.disabled = true;
+    try {
+      const saved = await api('POST', '/costings', {
+        productName: name,
+        category: isNew ? $('pcCategory').value : recipes[name].category,
+        sellingPrice: price,
+        packingCost: num(packingInput.value),
+        ingredients: ings.map(i => ({ name: i.name, quantity: i.q, unit: i.unit, costPerUnit: i.costPerUnit }))
+      });
+      applySavedCosting(saved);
+      populateProducts(name);
+      loadProduct(name);
+      productSelect.disabled = false;
+      $('costingModalTitle').textContent = 'Add Product Costing';
+      $('saveCostingBtn').textContent = 'Save Costing';
+      selectedCostingName = name;
+      renderDrinks();
+      hideModal(costingModal);
+      BBDialog.notify('Costing saved', `Product costing for ${name} saved to the database.`);
+    } catch (error) {
+      showError(err, error.message);
+    } finally {
+      saveButton.disabled = false;
+    }
   });
 
   // Init renders
   loadExpenses();
-  renderDrinks();
-  populateProducts('Caramel Latte');
-  loadProduct('Caramel Latte');
+  loadSavedCostings().then(() => {
+    renderDrinks();
+    populateProducts('Caramel Latte');
+    loadProduct('Caramel Latte');
+  }).catch(error => {
+    console.error('Could not load product costings:', error);
+    renderDrinks();
+    populateProducts('Caramel Latte');
+    loadProduct('Caramel Latte');
+  });
 })();

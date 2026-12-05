@@ -722,3 +722,40 @@ label.check input {
 .form-row[hidden] {
   display: none;
 }
+
+.product-image-field {
+  margin-top: 14px;
+}
+
+.product-image-field input[type="file"] {
+  display: block;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid var(--line, #ddd);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.product-image-preview-wrap {
+  display: grid;
+  place-items: center;
+  width: min(100%, 260px);
+  min-height: 140px;
+  margin-top: 10px;
+  overflow: hidden;
+  border: 1px dashed var(--line, #ddd);
+  border-radius: 10px;
+  background: #faf8f3;
+  color: #777;
+}
+
+.product-image-preview-wrap img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+}
+
+.product-image-preview-wrap [hidden] {
+  display: none;
+}

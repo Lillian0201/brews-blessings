@@ -37,6 +37,8 @@
   let sales = [];
   let refunds = [];
   let loadError = '';
+  let refreshGeneration = 0;
+  let searchDebounce = null;
 
   // The server sends numeric ids. The page keeps them as strings (they live in <select> values and data-attributes)
   // and shows saleNo (S01, S02...) to the user.
@@ -50,23 +52,21 @@
   }
 
   async function refresh() {
+    const generation = ++refreshGeneration;
     try {
       const params = new URLSearchParams({ limit: '1000' });
-      const from = state.dateFrom || (state.month ? `${state.month}-01` : '');
-      let to = state.dateTo;
-      if (!to && state.month) {
-        const [year, month] = state.month.split('-').map(Number);
-        to = `${year}-${String(month).padStart(2, '0')}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
-      }
-      if (from) params.set('date_from', from);
-      if (to) params.set('date_to', to);
-      if (state.payment) params.set('payment', state.payment);
+      if (state.dateFrom) params.set('date_from', state.dateFrom);
+      if (state.dateTo) params.set('date_to', state.dateTo);
       if (state.search.trim()) params.set('q', state.search.trim());
-      normalize(await api('GET', `/transactions?${params.toString()}`));
+      const result = await api('GET', `/transactions?${params.toString()}`);
+      if (generation !== refreshGeneration) return;
+      normalize(result);
       loadError = '';
     } catch (err) {
+      if (generation !== refreshGeneration) return;
       loadError = err.message;
     }
+    if (generation !== refreshGeneration) return;
     window.dispatchEvent(new CustomEvent('transactions:changed'));   // Dashboard can listen to this
     renderAll();
   }
@@ -108,10 +108,7 @@
   }
 
   /* ---------- UI state ---------- */
-  const now = new Date();
-  const monthValue = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const state = { tab: 'sales', selected: null, search: '', payment: '', month: monthValue, dateFrom: '', dateTo: '' };
-  $('#monthFilter').value = monthValue;
+  const state = { tab: 'sales', selected: null, search: '', dateFrom: '', dateTo: '' };
 
   const COLUMNS = {
     sales: [
@@ -194,8 +191,7 @@
       const searchable = state.tab === 'refundvoid'
         ? `${row.reference} ${row.recordType} ${row.reason || ''} ${row.products}`.toLowerCase()
         : `${row.saleNo} ${row.orderNo}`.toLowerCase();
-      return (!q || searchable.includes(q)) &&
-        (state.tab === 'refundvoid' || !state.payment || row.payment === state.payment);
+      return !q || searchable.includes(q);
     });
 
     $('#txBody').innerHTML = rows.map(row => {
@@ -432,25 +428,25 @@
     wireTableScroll();
     $$('.tab').forEach(b => b.addEventListener('click', () => { state.tab = b.dataset.tab; renderTabs(); renderTable(); }));
 
-    $('#searchBox').addEventListener('input', e => { state.search = e.target.value; refresh(); });
-    $('#paymentFilter').addEventListener('change', e => { state.payment = e.target.value; refresh(); });
-    $('#monthFilter').addEventListener('change', e => {
-      state.month = e.target.value; state.dateFrom = ''; state.dateTo = '';
-      $('#dateFrom').value = ''; $('#dateTo').value = ''; refresh();
+    $('#searchBox').addEventListener('input', e => {
+      state.search = e.target.value;
+      renderTable();
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(refresh, 180);
     });
-    const onDateRangeChange = () => {
-      state.month = ''; $('#monthFilter').value = '';
-      state.dateFrom = $('#dateFrom').value; state.dateTo = $('#dateTo').value;
-      if (state.dateFrom && state.dateTo && state.dateFrom > state.dateTo) {
+    $('#applyDateFilter').addEventListener('click', () => {
+      const from = $('#dateFrom').value;
+      const to = $('#dateTo').value;
+      if (from && to && from > to) {
         showError('#dateFilterError', 'The start date must be before the end date.'); return;
       }
+      state.dateFrom = from;
+      state.dateTo = to;
       showError('#dateFilterError', ''); refresh();
-    };
-    $('#dateFrom').addEventListener('change', onDateRangeChange);
-    $('#dateTo').addEventListener('change', onDateRangeChange);
+    });
     $('#clearDateFilter').addEventListener('click', () => {
-      state.month = monthValue; state.dateFrom = ''; state.dateTo = '';
-      $('#monthFilter').value = monthValue; $('#dateFrom').value = ''; $('#dateTo').value = '';
+      state.dateFrom = ''; state.dateTo = '';
+      $('#dateFrom').value = ''; $('#dateTo').value = '';
       showError('#dateFilterError', ''); refresh();
     });
 

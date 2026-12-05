@@ -9,6 +9,9 @@
   let items = [];
   let movements = [];
   let selectedId = null;
+  let movementRequest = 0;
+  let appliedMovementMonth = "";
+  let appliedMovementYear = "";
 
   async function api(method, path, body) {
     const response = await BBAPI.fetch(API + path, {
@@ -27,11 +30,10 @@
   }
 
   async function refresh() {
+    // Fetch movement history in parallel; it should not hold up the stock table.
+    refreshMovements();
     try {
-      [items, movements] = await Promise.all([
-        api("GET", "/inventory"),
-        api("GET", "/inventory/movements")
-      ]);
+      items = await api("GET", "/inventory");
       populateItemSelect();
       render();
     } catch (error) {
@@ -40,12 +42,42 @@
   }
 
   async function refreshMovements() {
+    const request = ++movementRequest;
+    const month = appliedMovementMonth;
+    const year = appliedMovementYear;
+    movements = [];
+    renderMovementLog();
     try {
-      movements = await api("GET", "/inventory/movements");
+      const params = new URLSearchParams({ year });
+      if (month) params.set("month", month);
+      const rows = await api("GET", `/inventory/movements?${params}`);
+      if (request !== movementRequest) return;
+      movements = rows.filter(movement => {
+        const key = movementMonthKey(movement.date);
+        return key.startsWith(`${year}-`) && (!month || key === `${year}-${String(month).padStart(2, "0")}`);
+      });
       renderMovementLog();
     } catch (error) {
-      flash(error.message, true);
+      if (request === movementRequest) {
+        movements = [];
+        renderMovementLog();
+        flash(error.message, true);
+      }
     }
+  }
+
+  function movementMonthKey(value) {
+    const raw = String(value || "");
+    const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+    const dateValue = hasTimezone ? raw : /T/i.test(raw) ? `${raw}Z` : `${raw}T00:00:00Z`;
+    const date = new Date(dateValue);
+    if (!Number.isFinite(date.getTime())) return "";
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Manila", year: "numeric", month: "2-digit"
+    }).formatToParts(date);
+    const year = parts.find(part => part.type === "year")?.value;
+    const month = parts.find(part => part.type === "month")?.value;
+    return year && month ? `${year}-${month}` : "";
   }
 
   function populateItemSelect() {
@@ -87,6 +119,8 @@
       await BBDialog.notify("Missing batch number", "Enter a batch number.");
       return;
     }
+    const button = $("saveStockIn");
+    button.disabled = true;
     try {
       await api("POST", "/inventory/stock-in", { ingredientId, quantity, batchNo });
       $("siQty").value = "";
@@ -95,6 +129,8 @@
       flash("Stock-in saved.");
     } catch (error) {
       await BBDialog.notify("Stock-in failed", error.message);
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -182,7 +218,7 @@
       return;
     }
     try {
-      await api("POST", "/inventory/items", {
+      const created = await api("POST", "/inventory/items", {
         name,
         unit: values.unit,
         unitCost: Number(values.unitCost),
@@ -190,6 +226,7 @@
         barcode: values.barcode.trim()
       });
       await refresh();
+      selectItem(Number(created.id), { focusQuantity: false });
       flash(`${name} added. Use Stock-in to add its first batch.`);
     } catch (error) {
       await BBDialog.notify("Add item failed", error.message);
@@ -232,7 +269,7 @@
 
   function renderMovementLog() {
     $("moveRows").innerHTML = movements.length
-      ? movements.slice(0, 20).map((movement) =>
+      ? movements.map((movement) =>
           `<tr><td data-label="Date">${esc(fmtDate(movement.date))}</td><td data-label="Item">${esc(movement.item)}</td><td data-label="Type">${esc(movement.type)}</td>
            <td data-label="Quantity">${movement.qty}</td><td data-label="Batch no.">${esc(movement.batchNo || "—")}</td><td data-label="By">${esc(movement.by || "—")}</td></tr>`
         ).join("")
@@ -285,7 +322,26 @@
   $("siItem").addEventListener("change", () => {
     selectItem($("siItem").value);
   });
+  $("stockInForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    saveStockIn();
+  });
   $("search").addEventListener("input", render);
+  const now = new Date();
+  $("movementMonth").value = String(now.getMonth() + 1);
+  $("movementYear").value = String(now.getFullYear());
+  appliedMovementMonth = $("movementMonth").value;
+  appliedMovementYear = $("movementYear").value;
+  $("filterMovementsBtn").addEventListener("click", () => {
+    const year = $("movementYear").value.trim();
+    if (!/^\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > 9999) {
+      flash("Enter a year between 1900 and 9999 to filter stock movements.", true);
+      return;
+    }
+    appliedMovementMonth = $("movementMonth").value;
+    appliedMovementYear = year;
+    refreshMovements();
+  });
   $("search").addEventListener("keydown", handleScanEnter);
   $("scanBtn").addEventListener("click", () => $("search").focus());
   $("todayPill").textContent =

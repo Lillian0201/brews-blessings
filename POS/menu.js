@@ -92,7 +92,7 @@ function syncMenuFromDatabase(products) {
   const categoryId = { Coffee: "coffee", "Non-Coffee": "noncoffee", Refreshers: "refreshers", Hot: "hot" };
   const slug = name => String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const next = [];
-  products.filter(p => p.available !== false && p.stockAvailable !== false).forEach(p => {
+  products.filter(p => p.available !== false).forEach(p => {
     if (p.productImage) MENU_PRODUCT_IMAGES.set(String(p.id), p.productImage);
     const base = MENU.find(item => item.name.toLowerCase() === p.name.toLowerCase());
     const cat = categoryId[p.category];
@@ -101,7 +101,8 @@ function syncMenuFromDatabase(products) {
     const regular = {
       id: `db-${p.id}`, productId: Number(p.id), cat, name: p.name,
       emoji: base?.emoji || "🥤", prices: { Classic: Number(p.prices.Classic ?? p.price) },
-      imageKey, productImage: MENU_PRODUCT_IMAGES.get(String(p.id)), isHot: false
+      imageKey, productImage: MENU_PRODUCT_IMAGES.get(String(p.id)),
+      stockAvailable: p.stockAvailable !== false, isHot: false
     };
     if (p.prices.Grandeur != null) regular.prices.Grandeur = Number(p.prices.Grandeur);
     if (cat === "hot") {

@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Brews &amp; Blessings POS</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="../theme.css">
   <script src="../nav.js" defer></script>
   <script src="../api-client.js" defer></script>
   <script src="../ui-dialogs.js" defer></script>
@@ -19,18 +20,18 @@
       <section id="posView" class="view">
         <header class="phone-head">
           <h1 id="phoneTitle">New order</h1>
-          <div class="head-actions"><button class="chip-btn alert-btn" data-open-stock type="button">Stock Alerts <b
-                class="stock-count">0</b></button><button class="chip-btn" data-open-orders type="button">View
-              Orders</button></div>
+          <div class="head-actions pos-header-actions">
+            <button class="chip-btn" data-open-orders type="button">View Orders <b class="pending-count">0</b></button>
+            <button class="chip-btn alert-btn" data-open-stock type="button">Stock Alerts <b class="stock-count">0</b></button>
+          </div>
         </header>
         <div class="pos-grid">
           <div class="menu-col">
             <div class="menu-head">
               <h1 class="menu-title">Menu</h1>
-              <div class="head-actions desk-only">
-                <button class="chip-btn alert-btn" data-open-stock type="button">Stock Alerts <b
-                    class="stock-count">0</b></button>
+              <div class="head-actions desk-only pos-header-actions">
                 <button class="chip-btn" data-open-orders type="button">View Orders <b id="pendingCount">0</b></button>
+                <button class="chip-btn alert-btn" data-open-stock type="button">Stock Alerts <b class="stock-count">0</b></button>
               </div>
             </div>
             <div id="categories" class="pills"></div>
@@ -176,9 +177,10 @@
       <div class="modal-head">
         <div>
           <h2 id="stockTitle">Stock alerts</h2>
-          <p class="hint">Live alerts from inventory. View only.</p>
+          <p class="hint">Low and out-of-stock items from Inventory.</p>
         </div><button class="x" data-close="stockModal" type="button" aria-label="Close">×</button>
       </div>
+      <div id="stockSummary" class="stock-summary" aria-live="polite"></div>
       <div id="stockList"></div>
       <div class="modal-foot end"><button class="btn primary" data-close="stockModal" type="button">Close</button></div>
     </section>

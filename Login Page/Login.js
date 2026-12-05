@@ -49,6 +49,10 @@ form.addEventListener('submit', async event => {
       return;
     }
 
+    // Every new login starts with the desktop/tablet navigation expanded.
+    Object.keys(sessionStorage).filter(key => key.startsWith('bb_nav_collapsed:'))
+      .forEach(key => sessionStorage.removeItem(key));
+
     // Keep the shape expected by the existing navigation and API request helpers.
     sessionStorage.me = JSON.stringify({
       u: result.username,

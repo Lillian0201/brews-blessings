@@ -27,6 +27,7 @@ body {
 }
 
 body {
+  display: flex;
   background: var(--bg);
   color: var(--ink);
   font: 13px/1.4 "DM Sans", system-ui, sans-serif
@@ -55,6 +56,8 @@ button {
 
 .app {
   display: flex;
+  flex: 1;
+  min-width: 0;
   height: 100dvh
 }
 
@@ -221,6 +224,26 @@ button {
 .status.Cancelled {
   background: #f8d9d6;
   color: #a44444
+}
+
+.status.low-stock {
+  background: #fbecc8;
+  color: #8a5a12
+}
+
+.status.out-of-stock {
+  background: #f8d9d6;
+  color: #a8281b
+}
+
+.badge.low-stock {
+  background: #fbecc8;
+  color: #8a5a12
+}
+
+.badge.out-of-stock {
+  background: #f8d7d0;
+  color: #a8281b
 }
 
 .seg {
@@ -989,6 +1012,12 @@ td {
   }
 }
 
+@media(max-width:699px) {
+  .app { height: calc(100dvh - 54px - env(safe-area-inset-bottom,0px)); }
+  .order-panel { inset: 0 0 calc(54px + env(safe-area-inset-bottom,0px)); }
+  .cart-bar { bottom: calc(64px + env(safe-area-inset-bottom,0px)); }
+}
+
 .main {
   position: relative
 }
@@ -1404,6 +1433,17 @@ button.qty.rm {
   box-shadow: 0 4px 14px rgba(31, 84, 89, .12)
 }
 
+.card.out-of-stock {
+  opacity: .56;
+  cursor: not-allowed;
+  filter: grayscale(.25)
+}
+
+.card.out-of-stock:hover {
+  border-color: var(--line);
+  box-shadow: none
+}
+
 .card-info {
   flex: 1;
   min-width: 0;
@@ -1511,6 +1551,34 @@ button.qty.rm {
   border-radius: 10px;
   background: #fff;
   text-align: left
+}
+
+.stock-item-name,
+.stock-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px
+}
+
+.stock-item-name small,
+.stock-meta small {
+  color: var(--muted);
+  font-size: 11px
+}
+
+.stock-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px
+}
+
+.stock-total {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700
 }
 
 button.stock-row:hover {
@@ -1656,3 +1724,5 @@ button.stock-row:hover {
   min-height: 42px;
   padding: 10px 16px
 }
+
+.menu-head .label,.phone-head h1{color:var(--brand-teal,#1f5459)}

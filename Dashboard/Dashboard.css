@@ -29,4 +29,17 @@ main{flex:1;min-width:0;padding:24px 28px}
 @keyframes grow{from{width:0!important}}
 .warn{background:#f7e3a8;border:1px solid #c99a2e;border-radius:6px;padding:9px 12px;margin-bottom:14px}
 @media(max-width:760px){.shell{flex-direction:column}}
+@media(max-width:600px){
+  .shell>main{padding:16px 14px calc(82px + env(safe-area-inset-bottom,0px))}
+  .kp{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .k{padding:12px;min-width:0}
+  .k b{font-size:clamp(20px,6vw,27px);overflow-wrap:anywhere}
+  .two{grid-template-columns:minmax(0,1fr);gap:10px}
+  .box{padding:14px;min-width:0}
+  .list li{align-items:flex-start}
+  .tag{min-width:72px;padding:3px 8px;font-size:11px}
+}
+@media(max-width:360px){.kp{grid-template-columns:minmax(0,1fr)}.meta{gap:6px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.top h1{color:var(--brand-teal,#1f5459)}

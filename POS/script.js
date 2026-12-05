@@ -17,17 +17,41 @@ const money = n => {
     n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 };
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmtNo = n => String(n).replace(/^BB-/, "#");
-const timeOf = iso => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-const dateTimeOf = iso => `${new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}, ${timeOf(iso)}`;
-const dayOf = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const fmtNo = n => {
+  const value = String(n);
+  return /^\d+$/.test(value) ? `#${value.padStart(4, "0")}` : value.replace(/^BB-/, "#");
+};
+const manilaToday = () => new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit"
+}).format(new Date());
+const timeOf = iso => new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit"
+}).format(new Date(iso));
+const dateTimeOf = iso => new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"
+}).format(new Date(iso));
+let orderDateManuallySelected = false;
+
+function syncOrderDate() {
+  if (orderDateManuallySelected) return;
+  const today = manilaToday();
+  if ($("orderDate").value !== today) {
+    $("orderDate").value = today;
+    refreshOrders().catch(error => showToast(error.message));
+  }
+}
 
 async function api(method, path, body) {
-  const response = await BBAPI.fetch(BBAPI.base + path, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : undefined
-  });
+  let response;
+  try {
+    response = await BBAPI.fetch(BBAPI.base + path, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined
+    });
+  } catch {
+    throw new Error("Can't reach the server. Check that the API is running and try again.");
+  }
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.detail || `Server error (${response.status}).`);
   return data;
@@ -83,11 +107,12 @@ function renderProducts() {
   $("products").innerHTML = list.map(p => {
     const min = Math.min(...Object.values(p.prices));
     const price = money(min);
+    const outOfStock = p.stockAvailable === false;
     const photo = p.productImage || (typeof PRODUCT_IMAGES !== "undefined" ? (PRODUCT_IMAGES[p.imageKey || p.id] || null) : null);
     const thumb = photo ? `<img src="${photo}" alt="${esc(p.name)}" loading="lazy">` : `<span aria-hidden="true">${p.emoji}</span>`;
-    return `<button type="button" class="card" data-product="${esc(p.id)}">
+    return `<button type="button" class="card${outOfStock ? " out-of-stock" : ""}" data-product="${esc(p.id)}" ${outOfStock ? `disabled aria-label="${esc(p.name)} is out of stock"` : ""}>
       <span class="card-info"><span class="card-name">${esc(p.name)}</span>
-        <span class="card-foot"><span class="card-price">${price}</span></span></span>
+        <span class="card-foot"><span class="card-price">${outOfStock ? "Out of stock" : price}</span></span></span>
       <span class="thumb">${thumb}</span></button>`;
   }).join("") || `<div class="empty">No drinks in this category.</div>`;
 }
@@ -96,6 +121,7 @@ const defaultOptions = p => ({ size: p.isHot ? "Hot" : "Classic", shots: "No Sho
 
 function openCustomize(id) {
   const p = findProduct(id); if (!p) return;
+  if (p.stockAvailable === false) { showToast(`${p.name} is out of stock.`); return; }
   currentProduct = p; currentOptions = defaultOptions(p);
   $("customTitle").textContent = p.name;
   $("customSubtitle").textContent = p.isHot ? "Served hot." : "Choose size and preferences.";
@@ -181,6 +207,9 @@ function setupStock() {
   refreshStockAlerts();
   document.querySelectorAll("[data-open-stock]").forEach(b => b.addEventListener("click", () => openModal("stockModal")));
   $("invBack").addEventListener("click", () => showView("pos"));
+  refreshStockAlerts().catch(error => {
+    $("stockList").innerHTML = `<p class="hint">${esc(error.message)}</p>`;
+  });
 }
 function updateHeader() {
   $("orderNumber").textContent = "New order";
@@ -218,7 +247,16 @@ function completeById(id) {
     catch (error) { showToast(error.message); }
   });
 }
-// Cancel is final and needs no reason. Money already paid is marked as a refund.
+async function updateOrderStatus(id, status, reason = "") {
+  try {
+    await api("PATCH", `/orders/${id}/status`, { status, ...(reason ? { reason } : {}) });
+    await Promise.all([refreshOrders(), loadCatalog(), refreshStockAlerts()]);
+    closeModal("detailsModal");
+    closeModal("confirmModal");
+    showToast(status === "Completed" ? "Order completed." : "Order cancelled and stock restored.");
+  } catch (error) { showToast(error.message); }
+}
+
 function cancelById(id) {
   const o = orders.find(x => x.id === String(id)); if (!o) return;
   askConfirm("Cancel order?", `Cancel order ${fmtNo(o.orderNumber)} (${o.customer})? This can't be undone.`, "Yes, cancel order", true, async () => {
@@ -276,6 +314,11 @@ async function confirmPayment() {
         sweetness: i.options.sweetness, ice: i.options.ice }))
     });
     const rec = fmtApiOrder(await api("GET", `/orders/${result.id}`));
+    const createdOrderDate = String(rec.createdAt || "").slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(createdOrderDate)) {
+      $("orderDate").value = createdOrderDate;
+      orderDateManuallySelected = createdOrderDate !== manilaToday();
+    }
     closeModal("paymentModal"); resetOrder(); await refreshOrders(); await refreshStockAlerts(); showDetails(rec, true);
   } catch (error) {
     $("panelError").textContent = error.message; showToast(error.message);
@@ -290,13 +333,19 @@ function showView(name) {
     $("posView").classList.toggle("hidden", inv);
     $("inventoryView").classList.toggle("hidden", !inv);
   }
-  if (name === "orders") renderOrders();
+  if (name === "orders") {
+    $("ordersTable").innerHTML = '<p class="empty">Loading orders…</p>';
+    refreshOrders().catch(error => { $("ordersTable").innerHTML = `<p class="empty">${esc(error.message)}</p>`; });
+  }
 }
 function itemsText(o) {
   const f = (o.items || [])[0]; if (!f) return "—";
   return `${f.name} ×${f.qty}${o.items.length > 1 ? ` +${o.items.length - 1} more` : ""}`;
 }
-function updatePendingCount() { $("pendingCount").textContent = orders.filter(o => o.status === "Pending").length; }
+function updatePendingCount() {
+  const count = orders.filter(o => o.status === "Pending").length;
+  document.querySelectorAll(".pending-count, #pendingCount").forEach(el => { el.textContent = count; });
+}
 function renderOrders() {
   const q = $("orderSearch").value.trim().toLowerCase();
   const base = orders.filter(o => (!q ||
@@ -377,9 +426,12 @@ function setupEvents() {
   document.querySelectorAll("[data-open-orders]").forEach(b => b.addEventListener("click", () => showView("orders")));
   $("backToPos").addEventListener("click", () => showView("pos"));
   $("orderSearch").addEventListener("input", renderOrders);
-  $("orderDate").addEventListener("change", () => refreshOrders().catch(error => showToast(error.message)));
+  $("orderDate").addEventListener("change", () => {
+    orderDateManuallySelected = $("orderDate").value !== manilaToday();
+    refreshOrders().catch(error => showToast(error.message));
+  });
   $("orderFilters").addEventListener("click", e => { const b = e.target.closest("[data-filter]"); if (b) { filter = b.dataset.filter; renderOrders(); } });
-  $("ordersView").addEventListener("click", e => {
+  $("ordersView").addEventListener("click", async e => {
     const ca = e.target.closest("[data-cancel]"), vw = e.target.closest("[data-view]"), dn = e.target.closest("[data-complete]");
     if (dn) return completeById(dn.dataset.complete);
     if (ca) return cancelById(ca.dataset.cancel);
@@ -403,18 +455,20 @@ function setupEvents() {
 document.addEventListener("DOMContentLoaded", () => {
   if (!mountShell()) return;
   renderCategories(); renderProducts(); renderCart(); updatePendingCount(); updateHeader(); setupStock(); setupEvents();
-  $("orderDate").value = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit"
-  }).format(new Date());
+  $("orderDate").value = manilaToday();
   api("GET", "/products?available=true&include_images=true").then(products => { syncMenuFromDatabase(products); renderProducts(); })
     .catch(error => showToast(`Menu could not load: ${error.message}`));
   refreshOrders().catch(error => showToast(`Orders could not load: ${error.message}`));
   window.setInterval(() => {
+    if (!document.hidden) refreshOrders().catch(() => {});
+  }, 5000);
+  window.setInterval(() => {
     if (document.hidden) return;
     api("GET", "/products?available=true").then(products => { syncMenuFromDatabase(products); renderProducts(); }).catch(() => {});
-    refreshOrders().catch(() => {}); refreshStockAlerts();
+    refreshStockAlerts();
   }, 20000);
+  window.setInterval(syncOrderDate, 30000);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) { refreshOrders().catch(() => {}); refreshStockAlerts(); }
+    if (!document.hidden) { syncOrderDate(); refreshOrders().catch(() => {}); refreshStockAlerts(); }
   });
 });

@@ -43,8 +43,11 @@
     catch (err) { errors[key] = err.message; return []; }
   }
   async function loadAll() {
-    [products, users, discounts] = await Promise.all([load('products', '/products'), load('users', '/users'), load('discounts', '/discounts')]);
-    renderAll();
+    await Promise.all([
+      load('products', '/products').then(data => { products = data; renderProducts(); }),
+      load('users', '/users').then(data => { users = data; renderUsers(); }),
+      load('discounts', '/discounts').then(data => { discounts = data; renderDiscounts(); })
+    ]);
   }
 
   // ---------- Modal helper ----------
@@ -54,7 +57,7 @@
   function formModal(wrapId, formId) {
     const wrap = $(wrapId), form = $(formId), drafts = {};
     let key = null;
-    const snapshot = () => [...form.elements].filter(e => e.id).map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value]);
+    const snapshot = () => [...form.elements].filter(e => e.id && e.type !== 'file').map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value]);
     const restore = snap => snap.forEach(([id, v]) => { const e = $(id); if (e.type === 'checkbox') e.checked = v; else e.value = v; });
     function hide() {
       if (wrap.hidden) return;
@@ -139,6 +142,7 @@
   // Product modal (shared by Add and Edit)
   const pm = formModal('productModal', 'productForm');
   let editingProduct = null;
+  const productImageDrafts = new Map();
   const blankProduct = () => { $('prodCategory').value = 'Coffee'; $('prodAvail').checked = true; };
   const fillProduct = p => () => {
     $('prodName').value = p.name; $('prodCategory').value = p.category; $('prodPrice').value = p.price;
@@ -149,11 +153,58 @@
     editingProduct = p || null;
     $('prodTitle').textContent = p ? 'Edit Product' : 'Add Product';
     $('prodSubmit').textContent = p ? 'Save' : 'Add';
-    pm.open(p ? 'edit:' + p.id : 'add', p ? fillProduct(p) : blankProduct, 'prodName');
+    const key = p ? 'edit:' + p.id : 'add';
+    pm.open(key, p ? fillProduct(p) : blankProduct, 'prodName');
+    $('prodImageFile').value = '';
+    renderProductImage(productImageDrafts.has(key) ? productImageDrafts.get(key) : p?.productImage);
   }
+  async function editSelectedProduct() {
+    const selected = byId(products, state.sel.product);
+    if (!selected) return;
+    $('editProductBtn').disabled = true;
+    try { openProduct(await api('GET', `/products/${selected.id}`)); }
+    catch (err) { await BBDialog.notify('Could not load product', err.message); }
+    finally { $('editProductBtn').disabled = false; }
+  }
+  function productImageKey() { return editingProduct ? 'edit:' + editingProduct.id : 'add'; }
+  function renderProductImage(src) {
+    const image = $('prodImagePreview'), placeholder = $('prodImagePlaceholder');
+    image.hidden = !src;
+    image.src = src || '';
+    placeholder.hidden = !!src;
+  }
+  $('prodImageFile').addEventListener('change', () => {
+    const file = $('prodImageFile').files[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      $('prodImageFile').value = '';
+      return showError('prodError', 'Choose a JPG, PNG or WebP image up to 2 MB.');
+    }
+    const key = productImageKey();
+    const reader = new FileReader();
+    reader.onload = () => {
+      productImageDrafts.set(key, reader.result);
+      if (key === productImageKey()) {
+        showError('prodError', '');
+        renderProductImage(reader.result);
+      }
+    };
+    reader.onerror = () => showError('prodError', 'Could not read that image. Please try another file.');
+    reader.readAsDataURL(file);
+  });
+  $('clearProdImage').addEventListener('click', () => {
+    $('prodImageFile').value = '';
+    productImageDrafts.set(productImageKey(), null);
+    renderProductImage(null);
+  });
   $('addProductBtn').addEventListener('click', () => openProduct(null));
-  $('editProductBtn').addEventListener('click', () => { const p = byId(products, state.sel.product); if (p) openProduct(p); });
-  pm.wrap.querySelector('[data-clear]').addEventListener('click', () => pm.clear(editingProduct ? fillProduct(editingProduct) : blankProduct));
+  $('editProductBtn').addEventListener('click', editSelectedProduct);
+  pm.wrap.querySelector('[data-clear]').addEventListener('click', () => {
+    pm.clear(editingProduct ? fillProduct(editingProduct) : blankProduct);
+    productImageDrafts.delete(productImageKey());
+    $('prodImageFile').value = '';
+    renderProductImage(editingProduct?.productImage);
+  });
 
   pm.form.addEventListener('submit', async e => {
     e.preventDefault();
@@ -165,10 +216,13 @@
     if (pkg === '' || +pkg < 0) return showError('prodError', 'Enter the packaging cost.');
     showError('prodError', '');
     const body = { name, category: $('prodCategory').value, price, grandeurPrice: gr, hotPrice: $('prodHot').value || null, packagingCost: pkg, available: $('prodAvail').checked };
+    const imageKey = productImageKey();
+    if (productImageDrafts.has(imageKey)) body.productImage = productImageDrafts.get(imageKey);
     $('prodSubmit').disabled = true;
     try {
       if (editingProduct) await api('PUT', `/products/${editingProduct.id}`, body);
       else await api('POST', '/products', body);
+      productImageDrafts.delete(imageKey);
       pm.saved();
       await loadAll();
     } catch (err) { showError('prodError', err.message); }   // draft stays

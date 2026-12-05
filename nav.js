@@ -10,6 +10,15 @@
   const LOGIN_URL = '../Login Page/Login.html';
   const IDLE_MS = 10 * 60 * 1000; // auto-logout after 10 minutes of inactivity
   const NAV_COLLAPSED_KEY = 'bb_nav_collapsed';
+  const navPreferenceKey = role => `${NAV_COLLAPSED_KEY}:${String(role || 'guest').toLowerCase()}`;
+
+  function readNavigationPreference(role) {
+    try {
+      return sessionStorage.getItem(navPreferenceKey(role)) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
 
   // ---------- Page file names (edit these) ----------
   const PAGES = {
@@ -56,6 +65,7 @@
 .side{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh;overflow:hidden;width:180px;flex-shrink:0;background:#1f5459;color:#f3ede2;padding:16px 12px;display:flex;flex-direction:column;gap:4px;font:12px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;box-sizing:border-box}
 .side *{box-sizing:border-box}
 .side .brandbox{display:block;padding:0}
+.side [data-nav-toggle]{width:44px;height:44px;align-self:flex-end;justify-content:center;padding:0;margin:0 0 8px;border:0;border-radius:10px;background:rgba(255,255,255,.12)}
 .side .brandbox img{width:72px;height:72px;border-radius:50%;display:block;margin:0 0 14px 2px;object-fit:cover;background:#fbf8f1}
 .side .brandbox span{display:none}
 .side nav,.side .foot{display:flex;flex-direction:column;gap:4px}
@@ -63,39 +73,22 @@
 .side a,.side button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;color:inherit;padding:9px 12px;margin:0;border-radius:10px;cursor:pointer;transition:background .2s;font:inherit;text-decoration:none}
 .side a:hover,.side button:hover{background:rgba(255,255,255,.12)}
 .side a.on{background:#f2ecdf;color:#1f5459;font-weight:600}
+body.bb-nav-expanded .side a.on{background:#f2ecdf;color:#1f5459;font-weight:600}
 .side a:focus-visible,.side button:focus-visible{outline:3px solid #fff;outline-offset:1px}
 .side .ic{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.side .nav-toggle{width:36px;height:36px;align-self:flex-end;justify-content:center;padding:0;margin:0 0 6px;background:rgba(255,255,255,.1)}
-.side .nav-toggle:hover{background:rgba(255,255,255,.2)}
-.side .nav-toggle .ic{transition:transform .18s ease}
-body.bb-nav-collapsed .side .nav-toggle .ic{transform:rotate(180deg)}
+.side [data-nav-toggle]:hover{background:rgba(255,255,255,.2)}
+.side [data-nav-toggle] .ic{width:20px;height:20px}
 .side .pbar,.side .pmore{display:none}
-@media(min-width:761px){
-  body.bb-nav-collapsed .side{width:64px;align-items:center;padding:14px 8px}
-  body.bb-nav-collapsed .side .brandbox img{width:40px;height:40px;margin:0 0 12px}
-  body.bb-nav-collapsed .side .full{display:none}
-  body.bb-nav-collapsed .side a,body.bb-nav-collapsed .side button{width:40px;height:40px;justify-content:center;padding:0;background:rgba(255,255,255,.08)}
-  body.bb-nav-collapsed .side .nav-toggle{width:40px;height:36px;margin:0 0 8px;padding:0}
-  body.bb-nav-collapsed .side a.on{background:#f2ecdf}
-  body.bb-nav-collapsed .side .ic{width:20px;height:20px}
-  body.bb-nav-collapsed .side nav,body.bb-nav-collapsed .side .foot{align-items:center;width:100%}
-}
-@media(min-width:761px) and (max-width:1024px){
-  .side{width:180px;align-items:stretch;padding:16px 12px}
-  .side .brandbox img{width:72px;height:72px;margin:0 0 14px 2px}
-  .side .full{display:inline}
-  .side a,.side button{width:100%;height:auto;justify-content:flex-start;padding:9px 12px;background:none}
-  .side .nav-toggle{width:36px;height:36px;align-self:flex-end;margin:0 0 6px;padding:0}
-  .side .ic{width:18px;height:18px}
-  .side nav,.side .foot{align-items:stretch;width:auto}
-}
+/* Desktop can collapse to an icon rail; tablets start as an icon rail and expand on demand. */
+@media(min-width:1025px){body.bb-nav-collapsed .side{width:64px;align-items:center;padding:12px 8px}body.bb-nav-collapsed .side [data-nav-toggle]{align-self:center}body.bb-nav-collapsed .side .brandbox img{width:40px;height:40px;margin:0 0 12px}body.bb-nav-collapsed .side .full{display:none}body.bb-nav-collapsed .side a,body.bb-nav-collapsed .side .foot button{width:40px;height:40px;justify-content:center;padding:0}body.bb-nav-collapsed .side nav,body.bb-nav-collapsed .side .foot{align-items:center;width:100%}}
+@media(max-width:1024px) and (min-width:761px){.side{width:64px;align-items:center;padding:12px 8px}.side [data-nav-toggle]{align-self:center}.side .brandbox img{width:40px;height:40px;margin:0 0 12px}.side .full{display:none}.side a,.side .foot button{width:40px;height:40px;justify-content:center;padding:0;background:rgba(255,255,255,.08)}.side a.on{background:#f2ecdf}.side .ic{width:20px;height:20px}.side nav,.side .foot{align-items:center;width:100%}body.bb-nav-expanded .side{width:180px;align-items:stretch;padding:16px 12px}body.bb-nav-expanded .side [data-nav-toggle]{align-self:flex-end}body.bb-nav-expanded .side .brandbox img{width:72px;height:72px;margin:0 0 14px 2px}body.bb-nav-expanded .side .full{display:inline}body.bb-nav-expanded .side a,body.bb-nav-expanded .side .foot button{width:100%;height:auto;justify-content:flex-start;padding:9px 12px;background:none}body.bb-nav-expanded .side nav,body.bb-nav-expanded .side .foot{align-items:stretch;width:100%}}
 /* phone: bottom navigation (Home / POS / Inventory / More) */
 @media(max-width:760px){
   body{padding-bottom:64px}
-  .side{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:50;width:auto;height:54px;overflow:visible;padding:0;flex-direction:row;align-items:center;gap:0;box-shadow:0 -4px 16px rgba(42,29,21,.18)}
-  .side .brandbox,.side nav,.side .foot,.side .nav-toggle{display:none}
+  .side{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:50;width:auto;height:calc(54px + env(safe-area-inset-bottom,0px));overflow:visible;padding:0 0 env(safe-area-inset-bottom,0px);flex-direction:row;align-items:center;gap:0;box-shadow:0 -4px 16px rgba(42,29,21,.18)}
+  .side .brandbox,.side nav,.side .foot,.side [data-nav-toggle]{display:none}
   .side .pbar{display:flex;justify-content:space-around;align-items:center;width:100%}
-  .side .pbar a,.side .pbar button{flex-direction:column;justify-content:center;gap:3px;width:auto;min-width:52px;padding:5px 9px;border-radius:12px;font-size:10px;background:none}
+  .side .pbar a,.side .pbar button{flex-direction:column;justify-content:center;gap:3px;width:auto;min-width:52px;min-height:48px;padding:5px 9px;border-radius:12px;font-size:10px;background:none}
   .side .pbar .ic{width:20px;height:20px}
   .side .pbar .on{background:#f2ecdf;color:#1f5459;font-weight:600}
   .side .pmore{position:absolute;right:8px;bottom:62px;background:#fff;color:#2a1d15;border-radius:14px;box-shadow:0 8px 24px rgba(42,29,21,.28);padding:6px;min-width:190px;flex-direction:column}
@@ -154,6 +147,7 @@ body.bb-nav-collapsed .side .nav-toggle .ic{transform:rotate(180deg)}
       console.error('Could not revoke the server session:', error);
       notice = notice || 'The server could not end your session; it will expire automatically.';
     } finally {
+      try { Object.keys(NAV).forEach(role => sessionStorage.removeItem(navPreferenceKey(role))); } catch (_) { /* storage may be unavailable */ }
       sessionStorage.removeItem('me');
       if (notice) sessionStorage.notice = notice;
       location.replace(LOGIN_URL);
@@ -184,12 +178,10 @@ body.bb-nav-collapsed .side .nav-toggle .ic{transform:rotate(180deg)}
     const me = getSessionUser();
     const nav = (me && NAV[me.role]) || [];
     const logo = window.LOGO || '../Img/B&B Logo.jpg';
-    let navCollapsed = window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches;
-    try {
-      const saved = localStorage.getItem(NAV_COLLAPSED_KEY);
-      if (saved !== null) navCollapsed = saved === '1';
-    } catch (error) { /* use the screen-size default */ }
+    const tablet = window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches;
+    const navCollapsed = readNavigationPreference(me && me.role);
     document.body.classList.toggle('bb-nav-collapsed', navCollapsed);
+    document.body.classList.toggle('bb-nav-expanded', !navCollapsed && tablet);
 
     const item = (n) => {
       const href = PAGES[n[0]];
@@ -249,19 +241,17 @@ body.bb-nav-collapsed .side .nav-toggle .ic{transform:rotate(180deg)}
     return me;
   }
 
-  function syncNavigationState(collapsed = null) {
-    const side = document.querySelector('.side');
-    if (!side) return;
-    if (collapsed === null) {
-      try { collapsed = localStorage.getItem(NAV_COLLAPSED_KEY) === '1'; }
-      catch (error) { collapsed = window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches; }
-    }
+  function syncNavigationState(collapsed) {
+    const tablet = window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches;
+    if (collapsed === undefined) collapsed = readNavigationPreference(getSessionUser()?.role);
     document.body.classList.toggle('bb-nav-collapsed', !!collapsed);
-    const toggle = side.querySelector('[data-nav-toggle]');
+    document.body.classList.toggle('bb-nav-expanded', !collapsed && tablet);
+    const toggle = document.querySelector('[data-nav-toggle]');
     if (toggle) {
       toggle.setAttribute('aria-expanded', String(!collapsed));
-      toggle.setAttribute('aria-label', `${collapsed ? 'Expand' : 'Collapse'} navigation`);
-      toggle.title = `${collapsed ? 'Expand' : 'Collapse'} navigation`;
+      toggle.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
+      toggle.title = collapsed ? 'Expand navigation' : 'Collapse navigation';
+      toggle.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${collapsed ? 'm9 6 6 6-6 6' : 'm15 6-6 6 6 6'}M20 4v16"/></svg>`;
     }
   }
 
@@ -271,7 +261,7 @@ body.bb-nav-collapsed .side .nav-toggle .ic{transform:rotate(180deg)}
 
     if (e.target.closest('[data-nav-toggle]')) {
       const collapsed = !document.body.classList.contains('bb-nav-collapsed');
-      try { localStorage.setItem(NAV_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch (error) { /* preference remains for this page */ }
+      try { sessionStorage.setItem(navPreferenceKey(getSessionUser()?.role), collapsed ? '1' : '0'); } catch (error) { /* preference remains for this page */ }
       syncNavigationState(collapsed);
       return;
     }
@@ -323,6 +313,7 @@ body.bb-nav-collapsed .side .nav-toggle .ic{transform:rotate(180deg)}
 
   });
 
+  window.addEventListener('resize', () => syncNavigationState());
 
   injectCSS();
 

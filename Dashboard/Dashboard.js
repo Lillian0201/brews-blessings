@@ -86,7 +86,7 @@
     try {
       const [summary, orders] = await Promise.all([
         api("/dashboard/summary"),
-        api("/orders")
+        api("/orders?limit=5&include_items=false")
       ]);
       app.innerHTML = `<div class="shell">
         ${BBNav.sidebar("dash")}

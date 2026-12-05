@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Transactions | Brews and Blessing</title>
   <link rel="stylesheet" href="Transactions.css">
+  <link rel="stylesheet" href="../theme.css">
 </head>
 <body>
 
@@ -14,6 +15,10 @@
   <main>
     <header class="page-head">
       <h1>Transaction Management</h1>
+      <div class="header-meta">
+        <span class="header-meta-pill header-meta-date" id="todayPill">Today: —</span>
+        <span class="header-meta-pill header-meta-user" id="loggedInPill">Logged in: —</span>
+      </div>
     </header>
 
     <div class="tabs" role="tablist" aria-label="Transaction views">
@@ -31,6 +36,7 @@
           <div class="filters">
             <label class="field"><span>From</span><input type="date" id="dateFrom" aria-label="From date" title="From date"></label>
             <label class="field"><span>To</span><input type="date" id="dateTo" aria-label="To date" title="To date"></label>
+            <button type="button" class="btn btn-soft filter-btn" id="applyDateFilter">Filter</button>
             <button type="button" class="btn btn-soft btn-clear-filter" id="clearDateFilter">Clear dates</button>
             <label class="field field-search"><span>Search</span><input type="search" id="searchBox" placeholder="Search sale #, order #" aria-label="Search transactions"></label>
           </div>

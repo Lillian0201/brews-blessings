@@ -650,7 +650,7 @@ label.check input {
 
 @media (max-width: 760px) {
   main {
-    padding: 14px 12px 24px;
+    padding: 14px 12px calc(78px + env(safe-area-inset-bottom,0px));
   }
 
   h1 {
@@ -670,7 +670,7 @@ label.check input {
   .modal {
     max-width: none;
     border-radius: 18px 18px 0 0;
-    max-height: 92dvh;
+    max-height: calc(92dvh - env(safe-area-inset-bottom,0px));
     animation: sheet .22s ease-out;
   }
 
@@ -697,6 +697,14 @@ label.check input {
   .modal-foot .spacer {
     display: none;
   }
+}
+
+@media (max-width: 380px) {
+  .card-head { align-items: flex-start; }
+  .actions { flex-wrap: wrap; }
+  .actions .btn { min-height: 40px; }
+  .chips .chip { flex: 0 0 auto; }
+  .product-image-preview-wrap { width: 100%; }
 }
 
 @keyframes sheet {

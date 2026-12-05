@@ -37,8 +37,7 @@
 
   // ---------- MODAL HELPERS ----------
   // Closing a modal only hides it. Inputs stay in the DOM, so nothing the user typed is lost
-  // when they click outside, press Esc, or press Close. Data is cleared only after a successful
-  // save or when the user presses "Clear form".
+  // when they press Esc or Close. Data clears only after a successful save or "Clear form".
   let openModal = null;
   let lastFocus = null;
 
@@ -57,15 +56,7 @@
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
   document.querySelectorAll('.modal-wrap').forEach(wrap => {
-    // Close on outside click — but only if the press AND release both happened on the backdrop,
-    // so selecting text inside an input and releasing outside doesn't close it.
-    let downOnBackdrop = false;
-    wrap.addEventListener('mousedown', e => { downOnBackdrop = e.target === wrap; });
-    wrap.addEventListener('touchstart', e => { downOnBackdrop = e.target === wrap; }, { passive: true });
-    wrap.addEventListener('click', e => {
-      if (e.target === wrap && downOnBackdrop) hideModal(wrap);
-      downOnBackdrop = false;
-    });
+    // Keep the modal open when its backdrop is tapped; close via its controls or Escape.
     wrap.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => hideModal(wrap)));
   });
   document.addEventListener('keydown', e => {
@@ -609,9 +600,9 @@
     return `
       <div class="ing-row">
         <div class="form-group g-name"><label>Ingredient</label><input type="text" class="i-name" placeholder="e.g. Espresso beans" value="${esc(i.name || '')}"></div>
-        <div class="form-group"><label>Qty Used</label><input type="number" class="i-qty" step="any" min="0" inputmode="decimal" placeholder="18" value="${esc(i.q ?? '')}"></div>
-        <div class="form-group"><label>Unit</label><input type="text" class="i-unit" placeholder="g" value="${esc(i.unit || '')}"></div>
-        <div class="form-group"><label>Cost / Unit</label><input type="number" class="i-cpu" step="any" min="0" inputmode="decimal" placeholder="1.20" value="${esc(i.cpu ?? '')}"></div>
+        <div class="form-group g-qty"><label>Qty Used</label><input type="number" class="i-qty" step="any" min="0" inputmode="decimal" placeholder="18" value="${esc(i.q ?? '')}"></div>
+        <div class="form-group g-unit"><label>Unit</label><input type="text" class="i-unit" placeholder="g" value="${esc(i.unit || '')}"></div>
+        <div class="form-group g-cost"><label>Cost / Unit</label><input type="number" class="i-cpu" step="any" min="0" inputmode="decimal" placeholder="1.20" value="${esc(i.cpu ?? '')}"></div>
         <div class="form-group g-sub"><label>Subtotal</label><div class="ing-sub">${money(0)}</div></div>
         <button type="button" class="ing-del" aria-label="Remove ingredient">&times;</button>
       </div>`;

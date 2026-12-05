@@ -1012,6 +1012,12 @@ td {
   }
 }
 
+@media(max-width:699px) {
+  .app { height: calc(100dvh - 54px - env(safe-area-inset-bottom,0px)); }
+  .order-panel { inset: 0 0 calc(54px + env(safe-area-inset-bottom,0px)); }
+  .cart-bar { bottom: calc(64px + env(safe-area-inset-bottom,0px)); }
+}
+
 .main {
   position: relative
 }
@@ -1705,3 +1711,5 @@ button.stock-row:hover {
   min-height: 42px;
   padding: 10px 16px
 }
+
+.menu-head .label,.phone-head h1{color:var(--brand-teal,#1f5459)}

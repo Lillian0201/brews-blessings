@@ -24,13 +24,13 @@
     Owner: [
       ['dash', 'Dashboard', 'Home'],
       ['orders', 'Order/POS', 'POS'],
-      ['inv', 'Inventory', 'Stock'],
+      ['inv', 'Inventory', 'Inventory'],
       ['tx', 'Transactions', 'Sales'],
       ['exp', 'Expense and Costing', 'Costs']
     ],
     Barista: [
       ['orders', 'Order/POS', 'POS'],
-      ['inv', 'Inventory', 'Stock']
+      ['inv', 'Inventory', 'Inventory']
     ],
     Admin: [
       ['settings', 'System Maintenance', 'Settings']
@@ -55,6 +55,7 @@
 .side{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh;overflow:hidden;width:180px;flex-shrink:0;background:#1f5459;color:#f3ede2;padding:16px 12px;display:flex;flex-direction:column;gap:4px;font:12px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;box-sizing:border-box}
 .side *{box-sizing:border-box}
 .side .brandbox{display:block;padding:0}
+.side [data-nav-toggle]{width:32px;height:32px;align-self:flex-end;justify-content:center;padding:0;margin:0 0 8px;border-radius:8px;background:rgba(255,255,255,.1)}
 .side .brandbox img{width:72px;height:72px;border-radius:50%;display:block;margin:0 0 14px 2px;object-fit:cover;background:#fbf8f1}
 .side .brandbox span{display:none}
 .side nav,.side .foot{display:flex;flex-direction:column;gap:4px}
@@ -65,15 +66,16 @@
 .side a:focus-visible,.side button:focus-visible{outline:3px solid #fff;outline-offset:1px}
 .side .ic{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .side .pbar,.side .pmore{display:none}
-/* tablet: icon-only rail */
-@media(max-width:1024px) and (min-width:761px){.side{width:64px;align-items:center;padding:14px 8px}.side .brandbox img{width:40px;height:40px;margin:0 0 12px}.side .full{display:none}.side a,.side button{width:40px;height:40px;justify-content:center;padding:0;background:rgba(255,255,255,.08)}.side a.on{background:#f2ecdf}.side .ic{width:20px;height:20px}.side nav,.side .foot{align-items:center;width:100%}}
-/* phone: bottom navigation (Home / POS / Stock / More) */
+/* Desktop can collapse to an icon rail; tablets start as an icon rail and expand on demand. */
+@media(min-width:1025px){body.bb-nav-collapsed .side{width:64px;align-items:center;padding:12px 8px}body.bb-nav-collapsed .side [data-nav-toggle]{align-self:center}body.bb-nav-collapsed .side .brandbox img{width:40px;height:40px;margin:0 0 12px}body.bb-nav-collapsed .side .full{display:none}body.bb-nav-collapsed .side a,body.bb-nav-collapsed .side .foot button{width:40px;height:40px;justify-content:center;padding:0}body.bb-nav-collapsed .side nav,body.bb-nav-collapsed .side .foot{align-items:center;width:100%}}
+@media(max-width:1024px) and (min-width:761px){.side{width:64px;align-items:center;padding:12px 8px}.side [data-nav-toggle]{align-self:center}.side .brandbox img{width:40px;height:40px;margin:0 0 12px}.side .full{display:none}.side a,.side .foot button{width:40px;height:40px;justify-content:center;padding:0;background:rgba(255,255,255,.08)}.side a.on{background:#f2ecdf}.side .ic{width:20px;height:20px}.side nav,.side .foot{align-items:center;width:100%}body.bb-nav-expanded .side{width:180px;align-items:stretch;padding:16px 12px}body.bb-nav-expanded .side [data-nav-toggle]{align-self:flex-end}body.bb-nav-expanded .side .brandbox img{width:72px;height:72px;margin:0 0 14px 2px}body.bb-nav-expanded .side .full{display:inline}body.bb-nav-expanded .side a,body.bb-nav-expanded .side .foot button{width:100%;height:auto;justify-content:flex-start;padding:9px 12px;background:none}body.bb-nav-expanded .side nav,body.bb-nav-expanded .side .foot{align-items:stretch;width:100%}}
+/* phone: bottom navigation (Home / POS / Inventory / More) */
 @media(max-width:760px){
   body{padding-bottom:64px}
-  .side{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:50;width:auto;height:54px;overflow:visible;padding:0;flex-direction:row;align-items:center;gap:0;box-shadow:0 -4px 16px rgba(42,29,21,.18)}
-  .side .brandbox,.side nav,.side .foot{display:none}
+  .side{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:50;width:auto;height:calc(54px + env(safe-area-inset-bottom,0px));overflow:visible;padding:0 0 env(safe-area-inset-bottom,0px);flex-direction:row;align-items:center;gap:0;box-shadow:0 -4px 16px rgba(42,29,21,.18)}
+  .side .brandbox,.side nav,.side .foot,.side [data-nav-toggle]{display:none}
   .side .pbar{display:flex;justify-content:space-around;align-items:center;width:100%}
-  .side .pbar a,.side .pbar button{flex-direction:column;justify-content:center;gap:3px;width:auto;min-width:52px;padding:5px 9px;border-radius:12px;font-size:10px;background:none}
+  .side .pbar a,.side .pbar button{flex-direction:column;justify-content:center;gap:3px;width:auto;min-width:52px;min-height:48px;padding:5px 9px;border-radius:12px;font-size:10px;background:none}
   .side .pbar .ic{width:20px;height:20px}
   .side .pbar .on{background:#f2ecdf;color:#1f5459;font-weight:600}
   .side .pmore{position:absolute;right:8px;bottom:62px;background:#fff;color:#2a1d15;border-radius:14px;box-shadow:0 8px 24px rgba(42,29,21,.28);padding:6px;min-width:190px;flex-direction:column}
@@ -178,6 +180,7 @@
       return `<a href="${esc(PAGES[n[0]])}" class="${on ? 'on' : ''}">${ico(n[0])}<span>${esc(inMore ? n[1] : (n[2] || n[1]))}</span></a>`;
     };
     return `<aside class="side">
+      <button type="button" data-nav-toggle aria-label="Expand navigation" title="Expand navigation" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button>
       <div class="brandbox">
         <img src="${esc(logo)}" alt="Brews &amp; Blessings">
         <span>Brews &amp; Blessings</span>
@@ -210,13 +213,40 @@
       return null;
     }
     document.body.insertAdjacentHTML('afterbegin', sidebar(active));
+    syncNavigationState();
     startIdle();
     return me;
+  }
+
+  function syncNavigationState(collapsed) {
+    const tablet = window.matchMedia('(min-width: 761px) and (max-width: 1024px)').matches;
+    if (collapsed === undefined) {
+      let stored = null;
+      try { stored = localStorage.getItem('bb_nav_collapsed'); } catch (_) { /* storage may be blocked */ }
+      collapsed = stored === null ? tablet : stored === '1';
+    }
+    document.body.classList.toggle('bb-nav-collapsed', !!collapsed);
+    document.body.classList.toggle('bb-nav-expanded', !collapsed && tablet);
+    const toggle = document.querySelector('[data-nav-toggle]');
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      toggle.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
+      toggle.title = collapsed ? 'Expand navigation' : 'Collapse navigation';
+      toggle.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${collapsed ? 'm10 5 7 7-7 7' : 'm14 5-7 7 7 7'}"/></svg>`;
+    }
   }
 
 
   // ---------- Sidebar navigation ----------
   document.addEventListener('click', (e) => {
+
+    const toggle = e.target.closest('[data-nav-toggle]');
+    if (toggle) {
+      const collapsed = !document.body.classList.contains('bb-nav-collapsed');
+      try { localStorage.setItem('bb_nav_collapsed', collapsed ? '1' : '0'); } catch (_) { /* state still updates for this page */ }
+      syncNavigationState(collapsed);
+      return;
+    }
 
     const more = e.target.closest('[data-nav-more]');
     const pm = document.getElementById('bbMore');

@@ -664,7 +664,7 @@ td.c-desc {
 /* ----- Phone ----- */
 @media (max-width: 760px) {
   main {
-    padding: 14px 12px 24px;
+    padding: 14px 12px calc(78px + env(safe-area-inset-bottom,0px));
   }
 
   h1 {
@@ -789,7 +789,7 @@ td.c-desc {
   .modal-lg {
     max-width: none;
     border-radius: 18px 18px 0 0;
-    max-height: 92dvh;
+    max-height: calc(92dvh - env(safe-area-inset-bottom,0px));
     animation: sheet .22s ease-out;
   }
 
@@ -852,6 +852,19 @@ td.c-desc {
   .calc b {
     font-size: 14px;
   }
+}
+
+@media (max-width: 420px) {
+  .section-actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .section-actions > * { min-width: 0; }
+  .section-actions .btn { white-space: normal; line-height: 1.2; }
+  .month-pick, .year-pick { min-width: 0; }
+  .month-pick select, .year-pick input { width: 100%; min-width: 0; }
+  .ing-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .ing-row .g-name { grid-column: 1 / -1; }
+  .ing-row .g-qty, .ing-row .g-cost { min-width: 0; }
+  .ing-row .g-sub { grid-column: 2; text-align: left; }
+  .ing-row .ing-del { grid-column: 2; justify-self: end; }
 }
 
 @keyframes sheet {

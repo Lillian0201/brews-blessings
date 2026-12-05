@@ -133,3 +133,50 @@ button.go:focus-visible {
   border-color: var(--brand-teal-soft);
   color: var(--brand-teal);
 }
+/* Shared page title scale and spacing */
+.page-head,
+.topbar,
+.top,
+.menu-head,
+.inv-head,
+.orders-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.page-head h1,
+.topbar h1,
+.top h1,
+.menu-head .menu-title,
+.inv-head h1,
+.orders-head h1,
+.phone-head h1 {
+  margin: 0;
+  color: var(--brand-teal);
+  font-size: 28px;
+  line-height: 1.2;
+}
+main > .tabs { margin-top: 0; }
+.phone-head { margin-bottom: 0; }
+@media (max-width: 760px) {
+  .page-head h1,
+  .topbar h1,
+  .top h1,
+  .menu-head .menu-title,
+  .inv-head h1,
+  .orders-head h1,
+  .phone-head h1 { font-size: 23px; }
+  .page-head,
+  .topbar,
+  .top,
+  .menu-head,
+  .inv-head,
+  .orders-head { gap: 12px; margin-bottom: 16px; }
+}

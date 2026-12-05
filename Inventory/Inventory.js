@@ -34,7 +34,6 @@
     refreshMovements();
     try {
       items = await api("GET", "/inventory");
-      populateItemSelect();
       render();
     } catch (error) {
       flash(error.message, true);
@@ -80,51 +79,37 @@
     return year && month ? `${year}-${month}` : "";
   }
 
-  function populateItemSelect() {
-    $("siItem").innerHTML =
-      `<option value="">Select an item</option>` +
-      items.map((item) => `<option value="${item.id}">${esc(item.name)}</option>`).join("");
-  }
-
-  function selectItem(id, { clearInputs = true, focusQuantity = true } = {}) {
+  function selectItem(id) {
     const parsedId = id === null || id === "" ? null : Number(id);
     selectedId = Number.isFinite(parsedId) && items.some((item) => item.id === parsedId)
       ? parsedId
       : null;
-    $("siItem").value = selectedId === null ? "" : String(selectedId);
     $("itemRows").querySelectorAll("tr[data-item-id]").forEach((row) => {
       row.classList.toggle("selected", Number(row.dataset.itemId) === selectedId);
     });
-
-    if (clearInputs) {
-      $("siQty").value = "";
-      $("siBatch").value = "";
-    }
-    if (focusQuantity) $("siQty").focus();
   }
 
-  async function saveStockIn() {
-    const ingredientId = selectedId;
-    const quantity = Number($("siQty").value);
-    const batchNo = $("siBatch").value.trim();
-    if (ingredientId === null) {
-      await BBDialog.notify("Missing item", "Select an inventory item.");
+  async function openStockIn() {
+    if (!items.length) {
+      await BBDialog.notify("No inventory items", "Add an item before recording stock-in.");
       return;
     }
-    if (!(quantity > 0)) {
-      await BBDialog.notify("Invalid quantity", "Enter a quantity greater than zero.");
-      return;
-    }
-    if (!batchNo) {
-      await BBDialog.notify("Missing batch number", "Enter a batch number.");
-      return;
-    }
-    const button = $("saveStockIn");
+    const values = await BBDialog.form("Stock-in", [
+      { key: "ingredientId", label: "Inventory item", options: items.map(item => ({ value: String(item.id), label: item.name })), initial: selectedId ? String(selectedId) : String(items[0].id) },
+      { key: "quantity", label: "Quantity", inputMode: "decimal", placeholder: "e.g. 5" },
+      { key: "batchNo", label: "Batch number", placeholder: "e.g. B04" }
+    ], { okText: "Save stock-in" });
+    if (!values) return;
+    const ingredientId = Number(values.ingredientId);
+    const quantity = Number(values.quantity);
+    const batchNo = values.batchNo.trim();
+    if (!(quantity > 0)) return BBDialog.notify("Invalid quantity", "Enter a quantity greater than zero.");
+    if (!batchNo) return BBDialog.notify("Missing batch number", "Enter a batch number.");
+    const button = $("stockInBtn");
     button.disabled = true;
     try {
       await api("POST", "/inventory/stock-in", { ingredientId, quantity, batchNo });
-      $("siQty").value = "";
-      $("siBatch").value = "";
+      selectedId = ingredientId;
       await refresh();
       flash("Stock-in saved.");
     } catch (error) {
@@ -226,7 +211,7 @@
         barcode: values.barcode.trim()
       });
       await refresh();
-      selectItem(Number(created.id), { focusQuantity: false });
+      selectItem(Number(created.id));
       flash(`${name} added. Use Stock-in to add its first batch.`);
     } catch (error) {
       await BBDialog.notify("Add item failed", error.message);
@@ -293,7 +278,7 @@
           <td data-label="Actions" class="actions-cell"><button class="link" type="button" onclick="window.promptStockOut(${item.id}, '${esc(item.name).replace(/'/g, "\\'")}')">Stock-out</button></td>
         </tr>`).join("")
       : `<tr><td colspan="12" class="empty">No items match your search.</td></tr>`;
-    selectItem(selectedId, { clearInputs: false, focusQuantity: false });
+    selectItem(selectedId);
 
     const counts = { Available: 0, "Low-Stock": 0, "Out-of-Stock": 0 };
     items.forEach((item) => counts[item.status] = (counts[item.status] || 0) + 1);
@@ -305,7 +290,7 @@
   }
 
   window.promptStockOut = promptStockOut;
-  window.saveStockIn = saveStockIn;
+  window.openStockIn = openStockIn;
   window.addItem = addItem;
 
   $("itemRows").addEventListener("click", (event) => {
@@ -319,13 +304,7 @@
     event.preventDefault();
     selectItem(Number(row.dataset.itemId));
   });
-  $("siItem").addEventListener("change", () => {
-    selectItem($("siItem").value);
-  });
-  $("stockInForm").addEventListener("submit", (event) => {
-    event.preventDefault();
-    saveStockIn();
-  });
+  $("stockInBtn").addEventListener("click", openStockIn);
   $("search").addEventListener("input", render);
   const now = new Date();
   $("movementMonth").value = String(now.getMonth() + 1);

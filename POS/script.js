@@ -17,41 +17,17 @@ const money = n => {
     n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 };
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmtNo = n => {
-  const value = String(n);
-  return /^\d+$/.test(value) ? `#${value.padStart(4, "0")}` : value.replace(/^BB-/, "#");
-};
-const manilaToday = () => new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit"
-}).format(new Date());
-const timeOf = iso => new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit"
-}).format(new Date(iso));
-const dateTimeOf = iso => new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Manila", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"
-}).format(new Date(iso));
-let orderDateManuallySelected = false;
-
-function syncOrderDate() {
-  if (orderDateManuallySelected) return;
-  const today = manilaToday();
-  if ($("orderDate").value !== today) {
-    $("orderDate").value = today;
-    refreshOrders().catch(error => showToast(error.message));
-  }
-}
+const fmtNo = n => String(n).replace(/^BB-/, "#");
+const timeOf = iso => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+const dateTimeOf = iso => `${new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}, ${timeOf(iso)}`;
+const dayOf = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 async function api(method, path, body) {
-  let response;
-  try {
-    response = await BBAPI.fetch(BBAPI.base + path, {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : {},
-      body: body ? JSON.stringify(body) : undefined
-    });
-  } catch {
-    throw new Error("Can't reach the server. Check that the API is running and try again.");
-  }
+  const response = await BBAPI.fetch(BBAPI.base + path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.detail || `Server error (${response.status}).`);
   return data;
@@ -107,12 +83,11 @@ function renderProducts() {
   $("products").innerHTML = list.map(p => {
     const min = Math.min(...Object.values(p.prices));
     const price = money(min);
-    const outOfStock = p.stockAvailable === false;
     const photo = p.productImage || (typeof PRODUCT_IMAGES !== "undefined" ? (PRODUCT_IMAGES[p.imageKey || p.id] || null) : null);
     const thumb = photo ? `<img src="${photo}" alt="${esc(p.name)}" loading="lazy">` : `<span aria-hidden="true">${p.emoji}</span>`;
-    return `<button type="button" class="card${outOfStock ? " out-of-stock" : ""}" data-product="${esc(p.id)}" ${outOfStock ? `disabled aria-label="${esc(p.name)} is out of stock"` : ""}>
+    return `<button type="button" class="card" data-product="${esc(p.id)}">
       <span class="card-info"><span class="card-name">${esc(p.name)}</span>
-        <span class="card-foot"><span class="card-price">${outOfStock ? "Out of stock" : price}</span></span></span>
+        <span class="card-foot"><span class="card-price">${price}</span></span></span>
       <span class="thumb">${thumb}</span></button>`;
   }).join("") || `<div class="empty">No drinks in this category.</div>`;
 }
@@ -121,7 +96,6 @@ const defaultOptions = p => ({ size: p.isHot ? "Hot" : "Classic", shots: "No Sho
 
 function openCustomize(id) {
   const p = findProduct(id); if (!p) return;
-  if (p.stockAvailable === false) { showToast(`${p.name} is out of stock.`); return; }
   currentProduct = p; currentOptions = defaultOptions(p);
   $("customTitle").textContent = p.name;
   $("customSubtitle").textContent = p.isHot ? "Served hot." : "Choose size and preferences.";
@@ -207,9 +181,6 @@ function setupStock() {
   refreshStockAlerts();
   document.querySelectorAll("[data-open-stock]").forEach(b => b.addEventListener("click", () => openModal("stockModal")));
   $("invBack").addEventListener("click", () => showView("pos"));
-  refreshStockAlerts().catch(error => {
-    $("stockList").innerHTML = `<p class="hint">${esc(error.message)}</p>`;
-  });
 }
 function updateHeader() {
   $("orderNumber").textContent = "New order";
@@ -247,16 +218,7 @@ function completeById(id) {
     catch (error) { showToast(error.message); }
   });
 }
-async function updateOrderStatus(id, status, reason = "") {
-  try {
-    await api("PATCH", `/orders/${id}/status`, { status, ...(reason ? { reason } : {}) });
-    await Promise.all([refreshOrders(), loadCatalog(), refreshStockAlerts()]);
-    closeModal("detailsModal");
-    closeModal("confirmModal");
-    showToast(status === "Completed" ? "Order completed." : "Order cancelled and stock restored.");
-  } catch (error) { showToast(error.message); }
-}
-
+// Cancel is final and needs no reason. Money already paid is marked as a refund.
 function cancelById(id) {
   const o = orders.find(x => x.id === String(id)); if (!o) return;
   askConfirm("Cancel order?", `Cancel order ${fmtNo(o.orderNumber)} (${o.customer})? This can't be undone.`, "Yes, cancel order", true, async () => {
@@ -313,74 +275,7 @@ async function confirmPayment() {
         size: i.options.size, shots: i.options.shots === "No Shot" ? "" : i.options.shots,
         sweetness: i.options.sweetness, ice: i.options.ice }))
     });
-    const data = await response.json().catch(() => null);
-    if (!response.ok) throw new Error((data && data.detail) || `Server error (${response.status}).`);
-    return data;
-  }
-
-  let toastTimer;
-  // The toast is a popover, so it sits in the browser's top layer and stays
-  // visible even while a modal dialog is open.
-  function toast(message, type) {
-    const el = $("toast");
-    clearTimeout(toastTimer);
-    el.textContent = message;
-    el.classList.toggle("ok", type === "ok");
-    if (typeof el.showPopover === "function") {
-      try { if (!el.matches(":popover-open")) el.showPopover(); } catch (e) { /* ignore */ }
-    }
-    requestAnimationFrame(() => el.classList.add("show"));
-    toastTimer = setTimeout(() => {
-      el.classList.remove("show");
-      setTimeout(() => {
-        if (el.classList.contains("show")) return;
-        if (typeof el.hidePopover === "function") {
-          try { el.hidePopover(); } catch (e) { /* ignore */ }
-        }
-      }, 300);
-    }, 3500);
-  }
-
-  let backendProducts = [];
-  let activeDiscounts = [];
-  let cart = [];
-  let orders = [];
-  let activeCat = "all";
-  const customDlg = $("customDialog");
-  const orderDlg = $("orderDialog");
-  let viewing = null;
-  let viewingOrder = null;
-  let current = null;
-  let currentCat = null;
-  const sel = { size: "", shots: "1 Shot", sweet: "100%", ice: "Regular ice", qty: 1 };
-
-  function backendProductId(name) {
-    const product = backendProducts.find((item) => item.name === name);
-    return product ? product.id : null;
-  }
-
-  function currentMenu() {
-    return backendProducts.map((product) => {
-      const saved = MENU.find((entry) => entry.name === product.name);
-      const category = saved ? CATEGORIES.find((entry) => entry.id === saved.cat) :
-        CATEGORIES.find((entry) => entry.label === product.category);
-      return {
-        cat: category ? category.id : "noncoffee",
-        name: product.name,
-        prices: product.prices || { Classic: product.price },
-        espresso: saved ? !!category.espresso : product.category === "Coffee"
-      };
-    }).filter((entry) => entry.prices && entry.prices.Classic != null);
-  }
-
-  async function refreshAlerts() {
-    try {
-      const inventory = await api("GET", "/inventory");
-      const alerts = inventory.filter((item) => item.status !== "Available").length;
-      $("lowPill").textContent = "Stock alerts: " + alerts;
-    } catch (error) {
-      $("lowPill").textContent = "Stock alerts: unavailable";
-    }
+    const rec = fmtApiOrder(await api("GET", `/orders/${result.id}`));
     closeModal("paymentModal"); resetOrder(); await refreshOrders(); await refreshStockAlerts(); showDetails(rec, true);
   } catch (error) {
     $("panelError").textContent = error.message; showToast(error.message);
@@ -395,10 +290,7 @@ function showView(name) {
     $("posView").classList.toggle("hidden", inv);
     $("inventoryView").classList.toggle("hidden", !inv);
   }
-  if (name === "orders") {
-    $("ordersTable").innerHTML = '<p class="empty">Loading orders…</p>';
-    refreshOrders().catch(error => { $("ordersTable").innerHTML = `<p class="empty">${esc(error.message)}</p>`; });
-  }
+  if (name === "orders") renderOrders();
 }
 function itemsText(o) {
   const f = (o.items || [])[0]; if (!f) return "—";
@@ -488,145 +380,19 @@ function setupEvents() {
   document.querySelectorAll("[data-open-orders]").forEach(b => b.addEventListener("click", () => showView("orders")));
   $("backToPos").addEventListener("click", () => showView("pos"));
   $("orderSearch").addEventListener("input", renderOrders);
-  $("orderDate").addEventListener("change", () => {
-    orderDateManuallySelected = $("orderDate").value !== manilaToday();
-    refreshOrders().catch(error => showToast(error.message));
+  $("orderDate").addEventListener("change", () => refreshOrders().catch(error => showToast(error.message)));
+  $("orderFilters").addEventListener("click", e => { const b = e.target.closest("[data-filter]"); if (b) { filter = b.dataset.filter; renderOrders(); } });
+  $("ordersView").addEventListener("click", e => {
+    const ca = e.target.closest("[data-cancel]"), vw = e.target.closest("[data-view]"), dn = e.target.closest("[data-complete]");
+    if (dn) return completeById(dn.dataset.complete);
+    if (ca) return cancelById(ca.dataset.cancel);
+    if (vw) { const o = orders.find(x => x.id === vw.dataset.view); if (o) showDetails(o, false); }
   });
 
-  function addToCart(item) {
-    const key = [item.name, item.size, item.shots, item.sweetness, item.ice, item.notes].join("|");
-    const found = cart.find((entry) => entry.key === key);
-    if (found) found.qty = Math.min(99, found.qty + item.qty);
-    else cart.push({ key, ...item });
-    renderCart();
-  }
-
-  function selectedDiscount() {
-    const option = $('discount').selectedOptions[0];
-    if (!option || !option.value) return null;
-    return { name: option.dataset.name || option.textContent, percent: Number(option.dataset.percent) || 0 };
-  }
-
-  function renderDiscountOptions() {
-    const selected = $('discount').value;
-    $('discount').innerHTML = '<option value="">No discount</option>' + activeDiscounts.map(d =>
-      `<option value="${d.id}" data-name="${esc(d.name)}" data-percent="${esc(d.percent)}">${esc(d.name)} (${esc(d.percent)}%)</option>`
-    ).join('');
-    if (activeDiscounts.some(d => String(d.id) === selected)) $('discount').value = selected;
-  }
-
-  function totals() {
-    const subtotal = round2(cart.reduce((sum, item) => sum + item.price * item.qty, 0));
-    const percent = selectedDiscount()?.percent || 0;
-    const discount = round2(Math.min(subtotal * Math.min(percent, 100) / 100, subtotal));
-    return { subtotal, discount, total: round2(subtotal - discount) };
-  }
-
-  function renderCart() {
-    $("items").innerHTML = cart.length
-      ? cart.map((item, index) => `<div class="item">
-          <div>${esc(item.name)} × ${item.qty}<small>Customization: ${esc(custText(item))}</small></div>
-          <div class="stepper">
-            <button type="button" data-act="minus" data-idx="${index}" aria-label="Decrease quantity">−</button>
-            <span>${item.qty}</span>
-            <button type="button" data-act="plus" data-idx="${index}" aria-label="Increase quantity">+</button>
-          </div>
-          <div class="i-price">${peso(item.price * item.qty)}</div>
-          <button type="button" class="rm" data-act="remove" data-idx="${index}" aria-label="Remove ${esc(item.name)}">✕</button>
-        </div>`).join("")
-      : '<p class="empty">No items yet. Click a product to add it.</p>';
-    updateSummary();
-  }
-
-  function updateSummary() {
-    const totalsValue = totals();
-    $("subtotal").textContent = peso(totalsValue.subtotal);
-    $("total").textContent = peso(totalsValue.total);
-    $("discHint").textContent = totalsValue.discount > 0 ? "− " + peso(totalsValue.discount) : "";
-    const tendered = parseFloat($("tendered").value);
-    if (!cart.length || $("tendered").value.trim() === "" || !isFinite(tendered)) {
-      $("change").textContent = "Change: " + "\u20B1" + "0";
-      $("change").classList.remove("short");
-    } else if (tendered >= totalsValue.total) {
-      $("change").textContent = "Change: " + peso(tendered - totalsValue.total);
-      $("change").classList.remove("short");
-    } else {
-      $("change").textContent = "Short by " + peso(totalsValue.total - tendered);
-      $("change").classList.add("short");
-    }
-  }
-
-  $("items").addEventListener("click", (event) => {
-    const button = event.target.closest("button[data-act]");
-    if (!button) return;
-    const index = Number(button.dataset.idx);
-    const item = cart[index];
-    if (button.dataset.act === "plus") item.qty = Math.min(99, item.qty + 1);
-    else if (button.dataset.act === "minus") {
-      item.qty -= 1;
-      if (item.qty < 1) cart.splice(index, 1);
-    } else cart.splice(index, 1);
-    setMsg("");
-    renderCart();
-  });
-
-  function resetForm() {
-    cart = [];
-    $("customer").value = "";
-    $("discount").value = "";
-    $("payment").value = "Cash";
-    $("tendered").value = "";
-    $("ono").value = "AUTO";
-    $("dt").value = fmtShort(new Date());
-    setMsg("");
-    renderCart();
-  }
-
-  async function placeOrder() {
-    setMsg("");
-    if (!cart.length) return setMsg("Add at least one item to the order.");
-    const totalsValue = totals();
-    const selected = selectedDiscount();
-    const discountPercent = selected?.percent || 0;
-    const discountNote = selected?.name || "";
-    const rawTendered = $("tendered").value.trim();
-    const tendered = rawTendered === "" ? totalsValue.total : parseFloat(rawTendered);
-    if (!isFinite(tendered) || tendered < totalsValue.total) {
-      return setMsg("Amount tendered is short by " + peso(totalsValue.total - (tendered || 0)) + ".");
-    }
-
-    try {
-      await api("POST", "/orders", {
-        items: cart.map((item) => ({
-          productId: item.productId,
-          qty: item.qty,
-          price: item.price,
-          size: item.size,
-          shots: item.shots,
-          sweetness: item.sweetness,
-          ice: item.ice,
-          notes: item.notes
-        })),
-        discountPercent,
-        discountNote: discountPercent > 0 ? discountNote : "",
-        payment: $("payment").value,
-        tendered,
-        customer: $("customer").value.trim()
-      });
-      resetForm();
-      toast("\u2713 Order placed", "ok");
-      refreshOrders();
-      refreshAlerts();
-    } catch (error) {
-      setMsg(error.message);
-    }
-  }
-
-  $("payBtn").addEventListener("click", placeOrder);
-  $("cancelBtn").addEventListener("click", async () => {
-    const dirty = cart.length || $("customer").value.trim();
-    if (dirty && !(await BBDialog.confirm("Clear this order?", "The current order will be cleared."))) return;
-    resetForm();
+  $("detailsContent").addEventListener("click", e => {
+    const dn = e.target.closest("[data-complete]"), ca = e.target.closest("[data-cancel]");
+    if (dn) completeById(dn.dataset.complete);
+    if (ca) cancelById(ca.dataset.cancel);
   });
   document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeModal(b.dataset.close)));
   document.querySelectorAll("[data-soon]").forEach(b => b.addEventListener("click", () => showToast("Not part of this demo yet.")));
@@ -640,40 +406,18 @@ function setupEvents() {
 document.addEventListener("DOMContentLoaded", () => {
   if (!mountShell()) return;
   renderCategories(); renderProducts(); renderCart(); updatePendingCount(); updateHeader(); setupStock(); setupEvents();
-  $("orderDate").value = manilaToday();
+  $("orderDate").value = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit"
+  }).format(new Date());
   api("GET", "/products?available=true&include_images=true").then(products => { syncMenuFromDatabase(products); renderProducts(); })
     .catch(error => showToast(`Menu could not load: ${error.message}`));
   refreshOrders().catch(error => showToast(`Orders could not load: ${error.message}`));
   window.setInterval(() => {
-    if (!document.hidden) refreshOrders().catch(() => {});
-  }, 5000);
-  window.setInterval(() => {
     if (document.hidden) return;
     api("GET", "/products?available=true").then(products => { syncMenuFromDatabase(products); renderProducts(); }).catch(() => {});
-    refreshStockAlerts();
+    refreshOrders().catch(() => {}); refreshStockAlerts();
   }, 20000);
-  window.setInterval(syncOrderDate, 30000);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) { syncOrderDate(); refreshOrders().catch(() => {}); refreshStockAlerts(); }
+    if (!document.hidden) { refreshOrders().catch(() => {}); refreshStockAlerts(); }
   });
-
-  async function init() {
-    renderChips();
-    try {
-      backendProducts = await api("GET", "/products?available=true");
-    } catch (error) {
-      setMsg(error.message);
-    }
-    try {
-      activeDiscounts = await api("GET", "/discounts?active=true");
-    } catch (error) {
-      setMsg(error.message);
-    }
-    renderDiscountOptions();
-    renderProducts();
-    resetForm();
-    await Promise.all([refreshOrders(), refreshAlerts()]);
-  }
-
-  init();
-})();
+});

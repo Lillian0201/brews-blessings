@@ -9,6 +9,9 @@
   let items = [];
   let movements = [];
   let selectedId = null;
+  let movementRequest = 0;
+  let appliedMovementMonth = "";
+  let appliedMovementYear = "";
 
   async function api(method, path, body) {
     const response = await BBAPI.fetch(API + path, {
@@ -27,12 +30,10 @@
   }
 
   async function refresh() {
+    // Fetch movement history in parallel; it should not hold up the stock table.
+    refreshMovements();
     try {
-      [items, movements] = await Promise.all([
-        api("GET", "/inventory"),
-        api("GET", "/inventory/movements")
-      ]);
-      populateItemSelect();
+      items = await api("GET", "/inventory");
       render();
     } catch (error) {
       flash(error.message, true);
@@ -40,61 +41,81 @@
   }
 
   async function refreshMovements() {
+    const request = ++movementRequest;
+    const month = appliedMovementMonth;
+    const year = appliedMovementYear;
+    movements = [];
+    renderMovementLog();
     try {
-      movements = await api("GET", "/inventory/movements");
+      const params = new URLSearchParams({ year });
+      if (month) params.set("month", month);
+      const rows = await api("GET", `/inventory/movements?${params}`);
+      if (request !== movementRequest) return;
+      movements = rows.filter(movement => {
+        const key = movementMonthKey(movement.date);
+        return key.startsWith(`${year}-`) && (!month || key === `${year}-${String(month).padStart(2, "0")}`);
+      });
       renderMovementLog();
     } catch (error) {
-      flash(error.message, true);
+      if (request === movementRequest) {
+        movements = [];
+        renderMovementLog();
+        flash(error.message, true);
+      }
     }
   }
 
-  function populateItemSelect() {
-    $("siItem").innerHTML =
-      `<option value="">Select an item</option>` +
-      items.map((item) => `<option value="${item.id}">${esc(item.name)}</option>`).join("");
+  function movementMonthKey(value) {
+    const raw = String(value || "");
+    const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+    const dateValue = hasTimezone ? raw : /T/i.test(raw) ? `${raw}Z` : `${raw}T00:00:00Z`;
+    const date = new Date(dateValue);
+    if (!Number.isFinite(date.getTime())) return "";
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Manila", year: "numeric", month: "2-digit"
+    }).formatToParts(date);
+    const year = parts.find(part => part.type === "year")?.value;
+    const month = parts.find(part => part.type === "month")?.value;
+    return year && month ? `${year}-${month}` : "";
   }
 
-  function selectItem(id, { clearInputs = true, focusQuantity = true } = {}) {
+  function selectItem(id) {
     const parsedId = id === null || id === "" ? null : Number(id);
     selectedId = Number.isFinite(parsedId) && items.some((item) => item.id === parsedId)
       ? parsedId
       : null;
-    $("siItem").value = selectedId === null ? "" : String(selectedId);
     $("itemRows").querySelectorAll("tr[data-item-id]").forEach((row) => {
       row.classList.toggle("selected", Number(row.dataset.itemId) === selectedId);
     });
-
-    if (clearInputs) {
-      $("siQty").value = "";
-      $("siBatch").value = "";
-    }
-    if (focusQuantity) $("siQty").focus();
   }
 
-  async function saveStockIn() {
-    const ingredientId = selectedId;
-    const quantity = Number($("siQty").value);
-    const batchNo = $("siBatch").value.trim();
-    if (ingredientId === null) {
-      await BBDialog.notify("Missing item", "Select an inventory item.");
+  async function openStockIn() {
+    if (!items.length) {
+      await BBDialog.notify("No inventory items", "Add an item before recording stock-in.");
       return;
     }
-    if (!(quantity > 0)) {
-      await BBDialog.notify("Invalid quantity", "Enter a quantity greater than zero.");
-      return;
-    }
-    if (!batchNo) {
-      await BBDialog.notify("Missing batch number", "Enter a batch number.");
-      return;
-    }
+    const values = await BBDialog.form("Stock-in", [
+      { key: "ingredientId", label: "Inventory item", options: items.map(item => ({ value: String(item.id), label: item.name })), initial: selectedId ? String(selectedId) : String(items[0].id) },
+      { key: "quantity", label: "Quantity", inputMode: "decimal", placeholder: "e.g. 5" },
+      { key: "batchNo", label: "Batch number", placeholder: "e.g. B04" }
+    ], { okText: "Save stock-in" });
+    if (!values) return;
+    const ingredientId = Number(values.ingredientId);
+    const quantity = Number(values.quantity);
+    const batchNo = values.batchNo.trim();
+    if (!(quantity > 0)) return BBDialog.notify("Invalid quantity", "Enter a quantity greater than zero.");
+    if (!batchNo) return BBDialog.notify("Missing batch number", "Enter a batch number.");
+    const button = $("stockInBtn");
+    button.disabled = true;
     try {
       await api("POST", "/inventory/stock-in", { ingredientId, quantity, batchNo });
-      $("siQty").value = "";
-      $("siBatch").value = "";
+      selectedId = ingredientId;
       await refresh();
       flash("Stock-in saved.");
     } catch (error) {
       await BBDialog.notify("Stock-in failed", error.message);
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -182,7 +203,7 @@
       return;
     }
     try {
-      await api("POST", "/inventory/items", {
+      const created = await api("POST", "/inventory/items", {
         name,
         unit: values.unit,
         unitCost: Number(values.unitCost),
@@ -190,6 +211,7 @@
         barcode: values.barcode.trim()
       });
       await refresh();
+      selectItem(Number(created.id));
       flash(`${name} added. Use Stock-in to add its first batch.`);
     } catch (error) {
       await BBDialog.notify("Add item failed", error.message);
@@ -230,13 +252,30 @@
     });
   }
 
+  function movementDay(iso) {
+    const raw = String(iso ?? "");
+    if (!raw) return "";
+    const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+    const value = hasTimezone ? raw : /T/i.test(raw) ? `${raw}Z` : `${raw}T00:00:00Z`;
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "";
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Manila",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(date);
+    const part = Object.fromEntries(parts.map(({ type, value: partValue }) => [type, partValue]));
+    return `${part.year}-${part.month}-${part.day}`;
+  }
+
   function renderMovementLog() {
     $("moveRows").innerHTML = movements.length
-      ? movements.slice(0, 20).map((movement) =>
-          `<tr><td>${esc(fmtDate(movement.date))}</td><td>${esc(movement.item)}</td><td>${esc(movement.type)}</td>
-           <td>${movement.qty}</td><td>${esc(movement.batchNo || "")}</td><td>${esc(movement.by || "")}</td></tr>`
+      ? movements.map((movement) =>
+          `<tr><td data-label="Date">${esc(fmtDate(movement.date))}</td><td data-label="Item">${esc(movement.item)}</td><td data-label="Type">${esc(movement.type)}</td>
+           <td data-label="Quantity">${movement.qty}</td><td data-label="Batch no.">${esc(movement.batchNo || "—")}</td><td data-label="By">${esc(movement.by || "—")}</td></tr>`
         ).join("")
-      : `<tr><td colspan="6" class="empty">No movements yet.</td></tr>`;
+      : `<tr><td colspan="6" class="empty">${movements.length ? "No movements in this month." : "No movements yet."}</td></tr>`;
   }
 
   function render() {
@@ -248,15 +287,15 @@
 
     $("itemRows").innerHTML = shown.length
       ? shown.map((item) => `<tr data-item-id="${item.id}" tabindex="0">
-          <td>${esc(item.name)}</td><td>${esc(item.barcode || "")}</td><td>${esc(item.unit)}</td>
-          <td>${fmtPeso(item.unitCost)}</td><td>${item.beginning}</td><td>${item.stockIn}</td>
-          <td>${item.stockOut}</td><td>${item.remaining}</td><td>${item.reorderLevel}</td>
-          <td>${esc(item.batchNo)}</td>
-          <td><span class="badge ${String(item.status).toLowerCase().replace(/[^a-z]/g, "")}">${esc(item.status)}</span></td>
-          <td><button class="link" type="button" onclick="window.promptStockOut(${item.id}, '${esc(item.name).replace(/'/g, "\\'")}')">Stock-out</button></td>
+          <td data-label="Name">${esc(item.name)}</td><td data-label="Barcode">${esc(item.barcode || "—")}</td><td data-label="Unit">${esc(item.unit)}</td>
+          <td data-label="Unit Cost">${fmtPeso(item.unitCost)}</td><td data-label="Beginning">${item.beginning}</td><td data-label="Stock-in">${item.stockIn}</td>
+          <td data-label="Stock-out">${item.stockOut}</td><td data-label="Remaining">${item.remaining}</td><td data-label="Reorder Level">${item.reorderLevel}</td>
+          <td data-label="Batch no.">${esc(item.batchNo || "—")}</td>
+          <td data-label="Status"><span class="badge ${String(item.status).toLowerCase().replace(/\s/g, "-")}">${esc(item.status)}</span></td>
+          <td data-label="Actions" class="actions-cell"><button class="link" type="button" onclick="window.promptStockOut(${item.id}, '${esc(item.name).replace(/'/g, "\\'")}')">Stock-out</button></td>
         </tr>`).join("")
       : `<tr><td colspan="12" class="empty">No items match your search.</td></tr>`;
-    selectItem(selectedId, { clearInputs: false, focusQuantity: false });
+    selectItem(selectedId);
 
     const counts = { Available: 0, "Low-Stock": 0, "Out-of-Stock": 0 };
     items.forEach((item) => counts[item.status] = (counts[item.status] || 0) + 1);
@@ -268,7 +307,7 @@
   }
 
   window.promptStockOut = promptStockOut;
-  window.saveStockIn = saveStockIn;
+  window.openStockIn = openStockIn;
   window.addItem = addItem;
 
   $("itemRows").addEventListener("click", (event) => {
@@ -282,14 +321,28 @@
     event.preventDefault();
     selectItem(Number(row.dataset.itemId));
   });
-  $("siItem").addEventListener("change", () => {
-    selectItem($("siItem").value);
-  });
+  $("stockInBtn").addEventListener("click", openStockIn);
   $("search").addEventListener("input", render);
+  const now = new Date();
+  $("movementMonth").value = String(now.getMonth() + 1);
+  $("movementYear").value = String(now.getFullYear());
+  appliedMovementMonth = $("movementMonth").value;
+  appliedMovementYear = $("movementYear").value;
+  $("filterMovementsBtn").addEventListener("click", () => {
+    const year = $("movementYear").value.trim();
+    if (!/^\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > 9999) {
+      flash("Enter a year between 1900 and 9999 to filter stock movements.", true);
+      return;
+    }
+    appliedMovementMonth = $("movementMonth").value;
+    appliedMovementYear = year;
+    refreshMovements();
+  });
   $("search").addEventListener("keydown", handleScanEnter);
   $("scanBtn").addEventListener("click", () => $("search").focus());
   $("todayPill").textContent =
     "Today: " + new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  window.setInterval(refreshMovements, 30000);
+  window.setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   refresh();
 })();

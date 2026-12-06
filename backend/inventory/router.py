@@ -31,9 +31,11 @@ def list_inventory_endpoint(
 def list_movements_endpoint(
     request: Request,
     cur: Annotated[RealDictCursor, Depends(get_cursor)],
+    year: int | None = None,
+    month: int | None = None,
 ) -> list[dict]:
     get_current_user(request, cur)
-    return list_movement_response(cur)
+    return list_movement_response(cur, year, month)
 
 
 @router.post("/inventory/items", status_code=201)

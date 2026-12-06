@@ -1,0 +1,208 @@
+/* Shared Brews & Blessings color and typography tokens. */
+:root {
+  --brand-teal: #1f5459;
+  --brand-teal-dark: #174044;
+  --brand-teal-soft: #dde9e8;
+  --brand-on-teal: #f3ede2;
+  --brand-cream: #f7f3ea;
+  --brand-surface: #ffffff;
+  --brand-surface-soft: #faf7f0;
+  --brand-border: #e4dccd;
+  --brand-input-border: #d9d2bf;
+  --brand-ink: #2a1d15;
+  --brand-muted: #6e6053;
+  --brand-danger: #a8281b;
+  --brand-warning: #fbecc8;
+  --brand-warning-ink: #8a5a12;
+  --brand-success: #dcefe2;
+  --brand-success-ink: #1f6b3a;
+
+  --teal: var(--brand-teal);
+  --teal-d: var(--brand-teal-dark);
+  --teal-dark: var(--brand-teal-dark);
+  --teal-line: #2f7d7d;
+  --tint: var(--brand-teal-soft);
+  --teal-soft: var(--brand-teal-soft);
+  --on-teal: var(--brand-on-teal);
+  --cream: var(--brand-cream);
+  --bg: var(--brand-cream);
+  --card: var(--brand-surface);
+  --line: var(--brand-border);
+  --input-line: var(--brand-input-border);
+  --ink: var(--brand-ink);
+  --ink-soft: var(--brand-muted);
+  --muted: var(--brand-muted);
+  --mut: var(--brand-muted);
+  --tab: #f2ecdf;
+  --head-row: #faf7f0;
+  --sel-row: #f5efe2;
+  --brown: var(--brand-teal);
+  --brown-d: var(--brand-teal-dark);
+  --red: var(--brand-danger);
+  --green: #1f6b3a;
+  --danger: var(--brand-danger);
+  --danger-dark: #86201a;
+  --ok-bg: var(--brand-success);
+  --ok-ink: var(--brand-success-ink);
+  --warn-bg: var(--brand-warning);
+  --warn-ink: var(--brand-warning-ink);
+  --refund-bg: var(--brand-warning);
+  --refund-ink: var(--brand-warning-ink);
+  --void-bg: #f8d7d0;
+  --void-ink: var(--brand-danger);
+  --pending-bg: var(--brand-warning);
+  --pending-fg: var(--brand-warning-ink);
+  --cancel-bg: #f8d7d0;
+  --cancel-fg: var(--brand-danger);
+
+  --bb-teal: var(--brand-teal);
+  --bb-teal-soft: var(--brand-teal-soft);
+  --bb-teal-line: #2f7d7d;
+  --bb-cream: var(--brand-cream);
+  --bb-nav-active: #f2ecdf;
+  --bb-ink: var(--brand-ink);
+  --bb-text: #3d2e24;
+  --bb-muted: var(--brand-muted);
+  --bb-on-teal: #f3ede2;
+  --bb-line: var(--brand-border);
+  --bb-input-line: var(--brand-input-border);
+
+  --font-head: Georgia, serif;
+  --serif: Georgia, serif;
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+h1, h2, h3, h4 {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+/* Button roles: filled teal actions, soft teal secondary actions, red destructive actions. */
+button.btn:not(.btn-pay):not(.btn-brown):not(.primary):not(.btn-danger):not(.danger):not(.danger-line):not(.btn-link) {
+  background: var(--brand-teal-soft) !important;
+  border: 1px solid var(--brand-border) !important;
+  color: var(--brand-teal) !important;
+}
+
+button.btn.btn-soft,
+button.btn.ghost,
+button.btn.filter-btn {
+  background: var(--brand-teal-soft) !important;
+  border: 1px solid var(--brand-border) !important;
+  color: var(--brand-teal) !important;
+}
+
+button.btn.btn-pay,
+button.btn.btn-brown,
+button.btn.primary,
+button.go {
+  background: var(--brand-teal) !important;
+  border-color: var(--brand-teal) !important;
+  color: var(--brand-on-teal) !important;
+}
+
+button.btn.btn-danger,
+button.btn.danger,
+button.btn.danger-line {
+  background: var(--brand-danger) !important;
+  border-color: var(--brand-danger) !important;
+  color: #ffffff !important;
+}
+
+button.btn.btn-link {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--brand-teal) !important;
+}
+
+button.btn:not(:disabled):hover,
+button.go:not(:disabled):hover {
+  filter: brightness(.94);
+}
+
+button.btn:focus-visible,
+button.go:focus-visible {
+  outline: 3px solid var(--brand-teal-soft);
+  outline-offset: 2px;
+}
+
+.meta .pill {
+  background: var(--brand-teal-soft);
+  border-color: var(--brand-teal-soft);
+  color: var(--brand-teal);
+}
+.header-meta,
+.pos-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.header-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #f3ecdf;
+  color: #6d6253;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.header-meta-user {
+  background: var(--brand-teal-soft, #dfe9e6);
+  color: var(--brand-teal, #1f5459);
+}
+/* Shared page title scale and spacing */
+.page-head,
+.topbar,
+.top,
+.menu-head,
+.inv-head,
+.orders-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.page-head h1,
+.topbar h1,
+.top h1,
+.menu-head .menu-title,
+.inv-head h1,
+.orders-head h1,
+.phone-head h1 {
+  margin: 0;
+  color: var(--brand-teal);
+  font-size: 28px;
+  line-height: 1.2;
+}
+main > .tabs { margin-top: 0; }
+.phone-head { margin-bottom: 0; }
+@media (max-width: 760px) {
+  .header-meta { gap: 6px; }
+  .page-head h1,
+  .topbar h1,
+  .top h1,
+  .menu-head .menu-title,
+  .inv-head h1,
+  .orders-head h1,
+  .phone-head h1 { font-size: 23px; }
+  .page-head,
+  .topbar,
+  .top,
+  .menu-head,
+  .inv-head,
+  .orders-head { gap: 12px; margin-bottom: 16px; }
+}

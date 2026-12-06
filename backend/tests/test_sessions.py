@@ -8,7 +8,7 @@ from starlette.requests import Request
 from werkzeug.security import generate_password_hash
 
 from auth.router import _cookie_secure, login_endpoint, logout_endpoint
-from auth.service import create_session, revoke_session
+from auth.service import create_session, ensure_login_allowed, revoke_session
 from src.core.dependencies import get_current_user
 from src.core.errors import ApiError
 
@@ -22,6 +22,8 @@ class FakeCursor:
         self.calls.append((query, params))
 
     def fetchone(self):
+        if self.calls and "FROM login_rate_limits" in self.calls[-1][0]:
+            return None
         return self.row
 
 
@@ -38,6 +40,16 @@ def request_with_cookie(token=None, headers=None):
 
 
 class SessionTests(unittest.TestCase):
+    def test_login_rate_limit_blocks_after_five_failures_in_window(self):
+        class LimitedCursor(FakeCursor):
+            def fetchone(self):
+                return {"failures": 5, "window_active": True}
+
+        with self.assertRaises(ApiError) as raised:
+            ensure_login_allowed(LimitedCursor(), "192.0.2.10")
+
+        self.assertEqual(raised.exception.status, 429)
+
     def test_secure_cookie_defaults_off_locally_and_on_vercel(self):
         with patch.dict(os.environ, {}, clear=True):
             self.assertFalse(_cookie_secure())
@@ -68,6 +80,7 @@ class SessionTests(unittest.TestCase):
             "BB_SESSION_TTL_HOURS": "1",
         }):
             result = login_endpoint(
+                request_with_cookie(),
                 response,
                 cur,
                 {"username": "owner", "password": "test-password"},

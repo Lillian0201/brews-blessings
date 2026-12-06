@@ -69,4 +69,12 @@ details summary:focus-visible{outline-color:#fff}
 
 @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+@media(max-width:480px){
+  main{min-height:100svh;padding:16px 14px calc(16px + env(safe-area-inset-bottom,0px));gap:14px}
+  .card{padding:22px 18px;border-radius:14px}
+  .logo{width:128px}
+  input{min-height:46px;font-size:16px}
+  .go{min-height:46px}
+}
+@media(max-height:560px){main{justify-content:flex-start;overflow:auto}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

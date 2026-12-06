@@ -7,22 +7,6 @@ const err = document.getElementById('err');
 const note = document.getElementById('notice');
 const pw = form.p;
 
-BBAPI.fetch(`${API}/me`).then(async response => {
-  if (!response.ok) {
-    sessionStorage.removeItem('me');
-    return;
-  }
-  const user = await response.json();
-  sessionStorage.me = JSON.stringify({
-    u: user.username,
-    name: user.fullname,
-    role: user.role
-  });
-  location.replace(DASHBOARD);
-}).catch(error => {
-  console.error('Unable to verify the existing session:', error);
-});
-
 const msg = sessionStorage.notice;
 if (msg) {
   note.textContent = msg;
@@ -64,6 +48,10 @@ form.addEventListener('submit', async event => {
       pw.focus();
       return;
     }
+
+    // Every new login starts with the desktop/tablet navigation expanded.
+    Object.keys(sessionStorage).filter(key => key.startsWith('bb_nav_collapsed:'))
+      .forEach(key => sessionStorage.removeItem(key));
 
     // Keep the shape expected by the existing navigation and API request helpers.
     sessionStorage.me = JSON.stringify({

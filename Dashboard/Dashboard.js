@@ -9,8 +9,7 @@
     return;
   }
 
-  const $ = (selector) => document.querySelector(selector);
-  const money = (value) => "₱" + Number(value).toLocaleString("en-US", {
+  const money = (value) => "\u20b1" + Number(value).toLocaleString("en-US", {
     minimumFractionDigits: Number.isInteger(Number(value)) ? 0 : 2,
     maximumFractionDigits: 2
   });
@@ -20,7 +19,9 @@
   async function api(path) {
     const response = await BBAPI.fetch(API + path);
     const data = await response.json().catch(() => null);
-    if (!response.ok) throw new Error((data && data.detail) || `Server error (${response.status}).`);
+    if (!response.ok) {
+      throw new Error((data && data.detail) || `Server error (${response.status}).`);
+    }
     return data;
   }
 
@@ -78,25 +79,23 @@
   }
 
   async function render() {
-    const app = $("#app");
+    const app = document.querySelector("#app");
     if (!app) return;
     BBNav.startIdle();
 
     try {
       const [summary, orders] = await Promise.all([
         api("/dashboard/summary"),
-        api("/orders")
+        api("/orders?limit=5&include_items=false")
       ]);
-
       app.innerHTML = `<div class="shell">
         ${BBNav.sidebar("dash")}
         <main>
           <div class="top">
             <h1>Dashboard</h1>
             <div class="meta">
-              <span>Today: ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
-              <span class="pill">Logged in: ${esc(me.name)}</span>
-              <span class="pill" title="Stock alerts">Stock alerts: ${summary.stockAlerts}</span>
+              <span class="meta-badge meta-today">Today: ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+              <span class="meta-badge meta-account">Logged in: ${esc(me.name)}</span>
             </div>
           </div>
           ${dashboardHTML(summary, orders)}
@@ -109,4 +108,6 @@
   }
 
   render();
+  window.setInterval(() => { if (!document.hidden) render(); }, 15000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
 })();

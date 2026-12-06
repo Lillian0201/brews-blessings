@@ -1,18 +1,21 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Admin | Brews & Blessings</title>
+  <title>Settings | Brews & Blessings</title>
   <link rel="stylesheet" href="Settings.css">
+  <link rel="stylesheet" href="../theme.css">
   <script src="../ui-dialogs.js"></script>
   <script src="../nav.js"></script>
 </head>
+
 <body>
 
   <main>
     <header class="page-head">
-      <h1>System Maintenance</h1>
+      <h1>Settings</h1>
     </header>
 
     <!-- Navigation Pills -->
@@ -23,10 +26,9 @@
       <button type="button" class="pill" data-tab="backups">Backups</button>
     </div>
 
-    <!-- One section is shown at a time (tabs above) -->
-    <div class="settings-grid">
+    <div class="grid-2" id="panels" data-show="products">
 
-      <!-- Card 1: Products -->
+      <!-- Products -->
       <section class="card" id="cardProducts">
         <div class="card-toolbar">
           <h2>Products</h2>
@@ -38,27 +40,24 @@
         </div>
 
         <div class="filter-bar">
-          <div class="chips" id="catChips" role="group" aria-label="Filter by category"></div>
+          <div class="cat-chips" id="catChips" role="group" aria-label="Filter by category"></div>
           <input type="search" id="productSearch" placeholder="Search product" aria-label="Search products">
         </div>
-
-        <div class="table-wrap">
-          <table>
+        <div class="tbl scroll">
+          <table class="stack">
             <thead>
               <tr>
-                <th>Product</th>
+                <th>Name</th>
                 <th>Category</th>
                 <th>Classic / Grandeur / Hot</th>
                 <th>Packaging Cost</th>
                 <th>Available</th>
               </tr>
             </thead>
-            <tbody id="productsTableBody">
-              <!-- Dynamically populated -->
-            </tbody>
+            <tbody id="productsBody"></tbody>
           </table>
         </div>
-        <p class="empty" id="productsEmpty" hidden></p>
+        <p class="hint-row">Click a product to select it, then Edit or Delete.</p>
       </section>
 
       <!-- Card: Discounts -->
@@ -82,77 +81,94 @@
         <h2>Users</h2>
         <button type="button" class="btn-card-action" id="btnAddUser">+ Add User</button>
 
-        <div class="table-wrap">
-          <table>
+      <!-- Users -->
+      <section class="card" id="cardUsers">
+        <div class="card-head">
+          <h4>Users &amp; roles</h4>
+          <div class="actions">
+            <button type="button" class="btn btn-soft btn-sm" id="toggleUserBtn" disabled>Deactivate</button>
+            <button type="button" class="btn btn-pay btn-sm" id="addUserBtn">+ <span class="full">Add user</span><span
+                class="short">Add</span></button>
+          </div>
+        </div>
+        <div class="tbl scroll">
+          <table class="stack">
             <thead>
               <tr>
                 <th>Name</th>
                 <th>Username</th>
                 <th>Role</th>
                 <th>Active</th>
-                <th>Actions</th>
               </tr>
             </thead>
-            <tbody id="usersTableBody">
-              <!-- Dynamically populated -->
-            </tbody>
+            <tbody id="usersBody"></tbody>
           </table>
         </div>
-        <p class="empty" id="usersEmpty" hidden></p>
+        <p class="hint-row">Click a user to select them.</p>
       </section>
 
-      <!-- Card 3: Backups -->
-      <section class="card backup-card" id="cardBackups">
-        <div>
-          <h2>Backups</h2>
-          <div class="backup-last" id="backupStatusText">Last Backup: Oct 27, 2026</div>
-        </div>
-        <button type="button" class="btn-backup" id="btnBackupNow">Backup Now</button>
+      <!-- Backup -->
+      <section class="card" id="cardBackup">
+        <h4>Backup</h4>
+        <p class="backup-last" id="backupStatus">Last backup: Dec 3, 2026</p>
+        <button type="button" class="btn btn-pay" id="backupBtn">Backup Now</button>
       </section>
 
     </div>
   </main>
 
-  <!-- Add Product Modal -->
-  <div class="modal-overlay" id="productModal">
-    <div class="modal-content">
-      <h2 style="font-family: Georgia, serif; margin-top: 0;" id="prodModalTitle">Add Product</h2>
-      <form id="productForm">
-        <div class="form-group">
-          <label for="prodName">Product Name</label>
-          <input type="text" id="prodName" required placeholder="e.g. Vanilla Latte">
+  <!-- ===== Product modal (Add + Edit) ===== -->
+  <div class="modal-wrap" id="productModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="prodTitle">
+      <div class="modal-head">
+        <h3 id="prodTitle">Add Product</h3><button type="button" class="icon-btn" data-close
+          aria-label="Close">&times;</button>
+      </div>
+      <form id="productForm" novalidate>
+        <div class="modal-body">
+          <p class="hint">Your entries are kept if you close this window. Use <b>Clear form</b> to start over.</p>
+          <div class="form-row">
+            <div class="form-group"><label for="prodName">Product Name</label><input type="text" id="prodName"
+                placeholder="e.g. Vanilla Latte"></div>
+            <div class="form-group"><label for="prodCategory">Category</label>
+              <select id="prodCategory">
+                <option value="Coffee">Coffee</option>
+                <option value="Hot">Hot</option>
+                <option value="Non-Coffee">Non-Coffee</option>
+                <option value="Refreshers">Refreshers</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row three">
+            <div class="form-group"><label for="prodPrice">Classic (₱)</label><input type="number" id="prodPrice"
+                min="0" step="0.01" inputmode="decimal" placeholder="120"></div>
+            <div class="form-group"><label for="prodGrandeur">Grandeur (₱)</label><input type="number" id="prodGrandeur"
+                min="0" step="0.01" inputmode="decimal" placeholder="150"></div>
+            <div class="form-group"><label for="prodHot">Hot (₱, optional)</label><input type="number" id="prodHot"
+                min="0" step="0.01" inputmode="decimal" placeholder="Blank = none"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="prodPkg">Packaging Cost (₱)</label><input type="number" id="prodPkg"
+                min="0" step="0.01" inputmode="decimal" placeholder="8"></div>
+            <div class="form-group"><label class="check"><input type="checkbox" id="prodAvail" checked> Available on the
+                menu</label></div>
+          </div>
+          <div class="form-group product-image-field">
+            <label for="prodImageFile">Menu image</label>
+            <input type="file" id="prodImageFile" accept="image/jpeg,image/png,image/webp">
+            <p class="hint">Choose a JPG, PNG or WebP image up to 2 MB. This image appears on the POS menu.</p>
+            <div class="product-image-preview-wrap">
+              <img id="prodImagePreview" alt="Product image preview" hidden>
+              <span id="prodImagePlaceholder">No image selected</span>
+            </div>
+            <button type="button" class="btn btn-link" id="clearProdImage">Remove image</button>
+          </div>
+          <div class="form-error" id="prodError" role="alert" hidden></div>
         </div>
-        <div class="form-group">
-          <label for="prodCategory">Category</label>
-          <select id="prodCategory">
-            <option value="Coffee">Coffee</option>
-            <option value="Non-Coffee">Non-Coffee</option>
-            <option value="Refreshers">Refreshers</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="prodPrice">Classic price (₱)</label>
-          <input type="number" id="prodPrice" required min="0" step="0.01" placeholder="e.g. 120">
-        </div>
-        <div class="form-group">
-          <label for="prodGrandeurPrice">Grandeur price (₱)</label>
-          <input type="number" id="prodGrandeurPrice" required min="0" step="0.01" placeholder="e.g. 150">
-        </div>
-        <div class="form-group">
-          <label for="prodHotPrice">Hot price (₱, optional)</label>
-          <input type="number" id="prodHotPrice" min="0" step="0.01" placeholder="Leave blank if unavailable">
-        </div>
-        <div class="form-group">
-          <label for="prodPkg">Packaging Cost (₱)</label>
-          <input type="number" id="prodPkg" required min="0" step="0.01" placeholder="e.g. 8">
-        </div>
-        <div class="form-group">
-          <label class="check"><input type="checkbox" id="prodAvailable" checked> Available on the menu</label>
-        </div>
-        <p class="form-error" id="prodError" role="alert" hidden></p>
-        <div class="modal-btns">
-          <button type="button" class="btn-cancel" id="cancelProductBtn">Cancel</button>
-          <button type="submit" class="btn-submit" id="prodSubmit">Add</button>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-link" data-clear>Clear form</button><span class="spacer"></span>
+          <button type="button" class="btn btn-soft" data-close>Close</button>
+          <button type="submit" class="btn btn-pay" id="prodSubmit">Add</button>
         </div>
       </form>
     </div>
@@ -192,26 +208,43 @@
           <label for="userName">Full Name</label>
           <input type="text" id="userName" required placeholder="e.g. Maria Santos">
         </div>
-        <div class="form-group">
-          <label for="userUsername">Username</label>
-          <input type="text" id="userUsername" required placeholder="e.g. barista2">
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== User modal ===== -->
+  <div class="modal-wrap" id="userModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="userTitle">
+      <div class="modal-head">
+        <h3 id="userTitle">Add User</h3><button type="button" class="icon-btn" data-close
+          aria-label="Close">&times;</button>
+      </div>
+      <form id="userForm" novalidate>
+        <div class="modal-body">
+          <p class="hint">Your entries are kept if you close this window. Use <b>Clear form</b> to start over.</p>
+          <div class="form-row">
+            <div class="form-group"><label for="userName">Full Name</label><input type="text" id="userName"
+                placeholder="e.g. Maria Santos"></div>
+            <div class="form-group"><label for="userUsername">Username</label><input type="text" id="userUsername"
+                placeholder="e.g. barista2" autocapitalize="none"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="userRole">Role</label>
+              <select id="userRole">
+                <option value="Barista">Barista (POS user)</option>
+                <option value="Owner">Owner</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </div>
+            <div class="form-group"><label for="userPassword">Password</label><input type="password" id="userPassword"
+                autocomplete="new-password" placeholder="At least 6 characters"></div>
+          </div>
+          <div class="form-error" id="userError" role="alert" hidden></div>
         </div>
-        <div class="form-group">
-          <label for="userRole">Role</label>
-          <select id="userRole">
-            <option value="Barista">Barista (POS user)</option>
-            <option value="Owner">Owner</option>
-            <option value="Admin">Admin</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="userPassword">Password</label>
-          <input type="password" id="userPassword" required minlength="6" autocomplete="new-password" placeholder="At least 6 characters">
-        </div>
-        <p class="form-error" id="userError" role="alert" hidden></p>
-        <div class="modal-btns">
-          <button type="button" class="btn-cancel" id="cancelUserBtn">Cancel</button>
-          <button type="submit" class="btn-submit" id="userSubmit">Add</button>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-link" data-clear>Clear form</button><span class="spacer"></span>
+          <button type="button" class="btn btn-soft" data-close>Close</button>
+          <button type="submit" class="btn btn-pay" id="userSubmit">Add</button>
         </div>
       </form>
     </div>
@@ -220,4 +253,5 @@
   <script src="../api-client.js"></script>
   <script src="Settings.js"></script>
 </body>
+
 </html>

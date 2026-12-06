@@ -99,14 +99,14 @@ function syncMenuFromDatabase(products) {
     if (!cat || !p.prices) return;
     const imageKey = base?.id || slug(p.name);
     const regular = {
-      id: `db-${p.id}`, productId: Number(p.id), cat, name: p.name,
+      id: base?.id || `db-${p.id}`, productId: Number(p.id), cat, name: p.name,
       emoji: base?.emoji || "🥤", prices: { Classic: Number(p.prices.Classic ?? p.price) },
       imageKey, productImage: MENU_PRODUCT_IMAGES.get(String(p.id)),
       stockAvailable: p.stockAvailable !== false, isHot: false
     };
     if (p.prices.Grandeur != null) regular.prices.Grandeur = Number(p.prices.Grandeur);
     if (cat === "hot") {
-      regular.id = `db-hot-${p.id}`; regular.cat = "hot"; regular.isHot = true;
+      regular.id = base ? `hot-${base.id}` : `db-hot-${p.id}`; regular.cat = "hot"; regular.isHot = true;
       regular.prices = { Hot: Number(p.prices.Hot ?? p.price) };
       regular.name = `${p.name} (Hot)`;
       next.push(regular);
@@ -114,7 +114,7 @@ function syncMenuFromDatabase(products) {
     }
     next.push(regular);
     if (p.prices.Hot != null && cat === "coffee") {
-      next.push({ ...regular, id: `db-hot-${p.id}`, cat: "hot", name: `${p.name} (Hot)`,
+      next.push({ ...regular, id: base ? `hot-${base.id}` : `db-hot-${p.id}`, cat: "hot", name: `${p.name} (Hot)`,
         baseName: p.name, isHot: true, prices: { Hot: Number(p.prices.Hot) } });
     }
   });

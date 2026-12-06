@@ -11,6 +11,7 @@ from src.database.bootstrap import apply_bootstrap
 from src.database.seeds import run_seeds
 
 from auth.router import router as auth_router
+from costings.router import router as costings_router
 from transactions.router import router as transactions_router
 from expenses.router import router as expenses_router
 from products.router import router as products_router
@@ -50,6 +51,7 @@ app.add_exception_handler(ApiError, api_error_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 
 app.include_router(auth_router)
+app.include_router(costings_router)
 app.include_router(transactions_router)
 app.include_router(expenses_router)
 app.include_router(products_router)

@@ -255,29 +255,34 @@ input[readonly] {
   border-color: var(--bb-teal);
 }
 
-.card-toolbar {
+.chip .count {
+  opacity: .7;
+  margin-left: 4px;
+}
+
+.chips {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 14px;
+  gap: 6px;
+  margin-bottom: 12px;
 }
 
-.card-toolbar h2 { margin: 0; }
-.toolbar-buttons { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.toolbar-buttons .btn-card-action,
-.card-toolbar > .btn-card-action {
-  width: auto;
-  margin: 0;
-  border-style: solid;
+.filter-bar input[type="search"] {
+  width: 190px;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 12px;
 }
-.toolbar-buttons button:disabled { opacity: .48; cursor: not-allowed; }
-.toolbar-buttons .danger-action { color: #8a2f22; border-color: #d8a99d; }
-.section-hint { color: var(--ink-soft); margin: -4px 0 14px; }
 
-/* Tables */
-.table-wrap {
-  overflow-x: auto;
+.tbl {
+  border: 1px solid var(--bb-line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.tbl.scroll {
+  overflow: auto;
+  max-height: 460px;
 }
 
 table {
@@ -315,11 +320,30 @@ tbody tr:hover {
   background: #fbf8f1;
 }
 
-#productsTableBody tr { cursor: pointer; }
-#productsTableBody tr.selected-row { background: #efe2cf; outline: 2px solid #b98555; outline-offset: -2px; }
+tbody tr.sel td,
+tbody tr.sel {
+  background: #f5efe2;
+}
 
-/* Badge (Yes/Active) */
-.badge-yes {
+tr.off td:first-child {
+  opacity: .6;
+}
+
+td.empty {
+  white-space: normal;
+  color: var(--bb-muted);
+  text-align: center;
+  padding: 22px 12px;
+  cursor: default;
+}
+
+.hint-row {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--bb-muted);
+}
+
+.badge {
   display: inline-block;
   border-radius: 999px;
   padding: 2px 8px;
@@ -566,12 +590,7 @@ label.check input {
   min-height: 0;
 }
 
-@media (max-width: 640px) {
-  .card-toolbar { align-items: flex-start; flex-direction: column; }
-  .toolbar-buttons { width: 100%; justify-content: flex-start; }
-}
-
-.modal-btns {
+.modal-foot {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -631,7 +650,7 @@ label.check input {
 
 @media (max-width: 760px) {
   main {
-    padding: 14px 12px calc(78px + env(safe-area-inset-bottom,0px));
+    padding: 14px 12px 24px;
   }
 
   h1 {
@@ -651,7 +670,7 @@ label.check input {
   .modal {
     max-width: none;
     border-radius: 18px 18px 0 0;
-    max-height: calc(92dvh - env(safe-area-inset-bottom,0px));
+    max-height: 92dvh;
     animation: sheet .22s ease-out;
   }
 
@@ -678,14 +697,6 @@ label.check input {
   .modal-foot .spacer {
     display: none;
   }
-}
-
-@media (max-width: 380px) {
-  .card-head { align-items: flex-start; }
-  .actions { flex-wrap: wrap; }
-  .actions .btn { min-height: 40px; }
-  .chips .chip { flex: 0 0 auto; }
-  .product-image-preview-wrap { width: 100%; }
 }
 
 @keyframes sheet {

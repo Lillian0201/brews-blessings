@@ -1,11 +1,3 @@
-:root{
-    --teal:#386868;
-    --teal-d:#2b5252;
-    --brown:#5b3a29;
-    --brown-d:#43291b;
-    --cream:#e3ddd1;
-    --ink:#1c1a1a;
-    --line:#8a8f8c}
 *{box-sizing:border-box}
 
 body{margin:0;font:14px/1.45 system-ui,sans-serif;
@@ -28,7 +20,7 @@ main{min-height:100vh;
     display:flex;
     flex-direction:column;
     gap:8px;
-  box-shadow:0 20px 44px rgba(168, 79, 79, 0.28);
+  box-shadow:0 20px 44px rgba(42,29,21,.18);
   animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
 
 .card.shake{animation:shake .4s}
@@ -38,7 +30,7 @@ main{min-height:100vh;
 h1{font:700 22px Georgia,serif;color:var(--teal);margin:6px 0;text-align:center}
 
 label{font-size:12px;
-    color:#3d4a47;
+    color:var(--brand-muted);
     margin-top:6px}
 
 input{width:100%;
@@ -51,17 +43,17 @@ input{width:100%;
 
 input:hover{border-color:var(--teal)}
 
-input:focus{outline:0;border-color:var(--teal);box-shadow:0 0 0 3px rgba(56,104,104,.3)}
+input:focus{outline:0;border-color:var(--brand-teal);box-shadow:0 0 0 3px rgba(31,84,89,.3)}
 
 .go{margin-top:8px;padding:11px;border:0;border-radius:8px;background:var(--brown);color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer;
   transition:background .2s,transform .15s,box-shadow .2s}
-.go:hover{background:var(--brown-d);transform:translateY(-1px);box-shadow:0 6px 14px rgba(91,58,41,.35)}
+.go:hover{background:var(--brand-teal-dark);transform:translateY(-1px);box-shadow:0 6px 14px rgba(31,84,89,.25)}
 .go:active{transform:translateY(0);box-shadow:none}
 .go:focus-visible,summary:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .go:disabled{opacity:.7;cursor:progress;transform:none;box-shadow:none}
-.err{color:#a43a2a;min-height:20px;margin:2px 0 0}
+.err{color:var(--brand-danger);min-height:20px;margin:2px 0 0}
 .notice{background:var(--cream);border:1px solid var(--brown);border-radius:8px;padding:8px 10px;margin:0}
-.note{font-size:11px;color:#3d4a47;margin:6px 0 0}
+.note{font-size:11px;color:var(--brand-muted);margin:6px 0 0}
 
 details{font-size:12px;color:var(--cream);max-width:360px;width:100%}summary{cursor:pointer}details code{color:#fff}
 

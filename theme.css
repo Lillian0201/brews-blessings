@@ -9,13 +9,17 @@
   --brand-surface-soft: #faf7f0;
   --brand-border: #e4dccd;
   --brand-input-border: #d9d2bf;
+  --brand-tab: #f2ecdf;
+  --brand-selection: #f5efe2;
   --brand-ink: #2a1d15;
   --brand-muted: #6e6053;
   --brand-danger: #a8281b;
+  --brand-danger-soft: #f8d7d0;
   --brand-warning: #fbecc8;
   --brand-warning-ink: #8a5a12;
   --brand-success: #dcefe2;
   --brand-success-ink: #1f6b3a;
+  --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --teal: var(--brand-teal);
   --teal-d: var(--brand-teal-dark);
@@ -33,9 +37,9 @@
   --ink-soft: var(--brand-muted);
   --muted: var(--brand-muted);
   --mut: var(--brand-muted);
-  --tab: #f2ecdf;
-  --head-row: #faf7f0;
-  --sel-row: #f5efe2;
+  --tab: var(--brand-tab);
+  --head-row: var(--brand-surface-soft);
+  --sel-row: var(--brand-selection);
   --brown: var(--brand-teal);
   --brown-d: var(--brand-teal-dark);
   --red: var(--brand-danger);
@@ -48,22 +52,22 @@
   --warn-ink: var(--brand-warning-ink);
   --refund-bg: var(--brand-warning);
   --refund-ink: var(--brand-warning-ink);
-  --void-bg: #f8d7d0;
+  --void-bg: var(--brand-danger-soft);
   --void-ink: var(--brand-danger);
   --pending-bg: var(--brand-warning);
   --pending-fg: var(--brand-warning-ink);
-  --cancel-bg: #f8d7d0;
+  --cancel-bg: var(--brand-danger-soft);
   --cancel-fg: var(--brand-danger);
 
   --bb-teal: var(--brand-teal);
   --bb-teal-soft: var(--brand-teal-soft);
   --bb-teal-line: #2f7d7d;
   --bb-cream: var(--brand-cream);
-  --bb-nav-active: #f2ecdf;
+  --bb-nav-active: var(--brand-tab);
   --bb-ink: var(--brand-ink);
-  --bb-text: #3d2e24;
+  --bb-text: var(--brand-ink);
   --bb-muted: var(--brand-muted);
-  --bb-on-teal: #f3ede2;
+  --bb-on-teal: var(--brand-on-teal);
   --bb-line: var(--brand-border);
   --bb-input-line: var(--brand-input-border);
 
@@ -80,7 +84,7 @@ h1, h2, h3, h4 {
 }
 
 /* Button roles: filled teal actions, soft teal secondary actions, red destructive actions. */
-button.btn:not(.btn-pay):not(.btn-brown):not(.primary):not(.btn-danger):not(.danger):not(.danger-line):not(.btn-link) {
+button.btn:not(.btn-pay):not(.btn-brown):not(.primary):not(.pay):not(.btn-danger):not(.danger):not(.danger-line):not(.btn-link) {
   background: var(--brand-teal-soft) !important;
   border: 1px solid var(--brand-border) !important;
   color: var(--brand-teal) !important;
@@ -97,6 +101,7 @@ button.btn.filter-btn {
 button.btn.btn-pay,
 button.btn.btn-brown,
 button.btn.primary,
+button.btn.pay,
 button.go {
   background: var(--brand-teal) !important;
   border-color: var(--brand-teal) !important;

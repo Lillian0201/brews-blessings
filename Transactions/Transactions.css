@@ -19,7 +19,7 @@
 
   --ok-bg: #dcefe2;      --ok-ink: #1f6b3a;
   --refund-bg: #fbecc8;  --refund-ink: #8a5a12;
-  --void-bg: #f8d7d0;    --void-ink: #a8281b;
+  --void-bg: var(--brand-danger-soft);    --void-ink: var(--brand-danger);
   --warn-bg: #fbecc8;    --warn-ink: #8a5a12;
 
   --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -130,7 +130,7 @@ main form input[type="text"], main form input[type="number"], main form select {
   width: 100%; height: 42px; font: inherit; color: var(--ink);
   background-color: #fff; border: 1px solid var(--input-line); border-radius: 10px; padding: 0 12px;
 }
-main input:hover:not([readonly]), main select:hover:not(:disabled) { border-color: #b9b19b; }
+main input:hover:not([readonly]), main select:hover:not(:disabled) { border-color: var(--input-line); }
 main form input[readonly], main form select:disabled { background-color: var(--tab); color: var(--ink-soft); }
 main input:focus-visible, main select:focus-visible, main button:focus-visible, .table-wrap:focus-visible, dialog button:focus-visible { outline: 2px solid var(--teal-line); outline-offset: 1px; }
 main .invalid { border-color: var(--danger) !important; }
@@ -144,7 +144,7 @@ main .invalid { border-color: var(--danger) !important; }
 .btn { font: inherit; font-weight: 700; padding: 9px 18px; border: 1px solid transparent; border-radius: 10px; cursor: pointer; }
 .card-form .btn-row .btn, .btn-block { min-height: 44px; }
 .btn-soft { background: var(--tab); color: var(--ink); border-color: var(--line); }
-.btn-soft:hover:not(:disabled) { background: #e8e0cf; }
+.btn-soft:hover:not(:disabled) { background: var(--tab); }
 .btn-brown { background: var(--teal); color: var(--on-teal); }
 .btn-brown:hover:not(:disabled) { background: var(--teal-dark); }
 .btn-danger { background: var(--danger); color: #fff; }

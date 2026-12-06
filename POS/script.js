@@ -313,11 +313,73 @@ async function confirmPayment() {
         size: i.options.size, shots: i.options.shots === "No Shot" ? "" : i.options.shots,
         sweetness: i.options.sweetness, ice: i.options.ice }))
     });
-    const rec = fmtApiOrder(await api("GET", `/orders/${result.id}`));
-    const createdOrderDate = String(rec.createdAt || "").slice(0, 10);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(createdOrderDate)) {
-      $("orderDate").value = createdOrderDate;
-      orderDateManuallySelected = createdOrderDate !== manilaToday();
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error((data && data.detail) || `Server error (${response.status}).`);
+    return data;
+  }
+
+  let toastTimer;
+  // The toast is a popover, so it sits in the browser's top layer and stays
+  // visible even while a modal dialog is open.
+  function toast(message, type) {
+    const el = $("toast");
+    clearTimeout(toastTimer);
+    el.textContent = message;
+    el.classList.toggle("ok", type === "ok");
+    if (typeof el.showPopover === "function") {
+      try { if (!el.matches(":popover-open")) el.showPopover(); } catch (e) { /* ignore */ }
+    }
+    requestAnimationFrame(() => el.classList.add("show"));
+    toastTimer = setTimeout(() => {
+      el.classList.remove("show");
+      setTimeout(() => {
+        if (el.classList.contains("show")) return;
+        if (typeof el.hidePopover === "function") {
+          try { el.hidePopover(); } catch (e) { /* ignore */ }
+        }
+      }, 300);
+    }, 3500);
+  }
+
+  let backendProducts = [];
+  let activeDiscounts = [];
+  let cart = [];
+  let orders = [];
+  let activeCat = "all";
+  const customDlg = $("customDialog");
+  const orderDlg = $("orderDialog");
+  let viewing = null;
+  let viewingOrder = null;
+  let current = null;
+  let currentCat = null;
+  const sel = { size: "", shots: "1 Shot", sweet: "100%", ice: "Regular ice", qty: 1 };
+
+  function backendProductId(name) {
+    const product = backendProducts.find((item) => item.name === name);
+    return product ? product.id : null;
+  }
+
+  function currentMenu() {
+    return backendProducts.map((product) => {
+      const saved = MENU.find((entry) => entry.name === product.name);
+      const category = saved ? CATEGORIES.find((entry) => entry.id === saved.cat) :
+        CATEGORIES.find((entry) => entry.label === product.category);
+      return {
+        cat: category ? category.id : "noncoffee",
+        name: product.name,
+        prices: product.prices || { Classic: product.price },
+        espresso: saved ? !!category.espresso : product.category === "Coffee"
+      };
+    }).filter((entry) => entry.prices && entry.prices.Classic != null);
+  }
+
+  async function refreshAlerts() {
+    try {
+      const inventory = await api("GET", "/inventory");
+      const alerts = inventory.filter((item) => item.status !== "Available").length;
+      $("lowPill").textContent = "Stock alerts: " + alerts;
+    } catch (error) {
+      $("lowPill").textContent = "Stock alerts: unavailable";
     }
     closeModal("paymentModal"); resetOrder(); await refreshOrders(); await refreshStockAlerts(); showDetails(rec, true);
   } catch (error) {
@@ -430,18 +492,141 @@ function setupEvents() {
     orderDateManuallySelected = $("orderDate").value !== manilaToday();
     refreshOrders().catch(error => showToast(error.message));
   });
-  $("orderFilters").addEventListener("click", e => { const b = e.target.closest("[data-filter]"); if (b) { filter = b.dataset.filter; renderOrders(); } });
-  $("ordersView").addEventListener("click", async e => {
-    const ca = e.target.closest("[data-cancel]"), vw = e.target.closest("[data-view]"), dn = e.target.closest("[data-complete]");
-    if (dn) return completeById(dn.dataset.complete);
-    if (ca) return cancelById(ca.dataset.cancel);
-    if (vw) { const o = orders.find(x => x.id === vw.dataset.view); if (o) showDetails(o, false); }
+
+  function addToCart(item) {
+    const key = [item.name, item.size, item.shots, item.sweetness, item.ice, item.notes].join("|");
+    const found = cart.find((entry) => entry.key === key);
+    if (found) found.qty = Math.min(99, found.qty + item.qty);
+    else cart.push({ key, ...item });
+    renderCart();
+  }
+
+  function selectedDiscount() {
+    const option = $('discount').selectedOptions[0];
+    if (!option || !option.value) return null;
+    return { name: option.dataset.name || option.textContent, percent: Number(option.dataset.percent) || 0 };
+  }
+
+  function renderDiscountOptions() {
+    const selected = $('discount').value;
+    $('discount').innerHTML = '<option value="">No discount</option>' + activeDiscounts.map(d =>
+      `<option value="${d.id}" data-name="${esc(d.name)}" data-percent="${esc(d.percent)}">${esc(d.name)} (${esc(d.percent)}%)</option>`
+    ).join('');
+    if (activeDiscounts.some(d => String(d.id) === selected)) $('discount').value = selected;
+  }
+
+  function totals() {
+    const subtotal = round2(cart.reduce((sum, item) => sum + item.price * item.qty, 0));
+    const percent = selectedDiscount()?.percent || 0;
+    const discount = round2(Math.min(subtotal * Math.min(percent, 100) / 100, subtotal));
+    return { subtotal, discount, total: round2(subtotal - discount) };
+  }
+
+  function renderCart() {
+    $("items").innerHTML = cart.length
+      ? cart.map((item, index) => `<div class="item">
+          <div>${esc(item.name)} × ${item.qty}<small>Customization: ${esc(custText(item))}</small></div>
+          <div class="stepper">
+            <button type="button" data-act="minus" data-idx="${index}" aria-label="Decrease quantity">−</button>
+            <span>${item.qty}</span>
+            <button type="button" data-act="plus" data-idx="${index}" aria-label="Increase quantity">+</button>
+          </div>
+          <div class="i-price">${peso(item.price * item.qty)}</div>
+          <button type="button" class="rm" data-act="remove" data-idx="${index}" aria-label="Remove ${esc(item.name)}">✕</button>
+        </div>`).join("")
+      : '<p class="empty">No items yet. Click a product to add it.</p>';
+    updateSummary();
+  }
+
+  function updateSummary() {
+    const totalsValue = totals();
+    $("subtotal").textContent = peso(totalsValue.subtotal);
+    $("total").textContent = peso(totalsValue.total);
+    $("discHint").textContent = totalsValue.discount > 0 ? "− " + peso(totalsValue.discount) : "";
+    const tendered = parseFloat($("tendered").value);
+    if (!cart.length || $("tendered").value.trim() === "" || !isFinite(tendered)) {
+      $("change").textContent = "Change: " + "\u20B1" + "0";
+      $("change").classList.remove("short");
+    } else if (tendered >= totalsValue.total) {
+      $("change").textContent = "Change: " + peso(tendered - totalsValue.total);
+      $("change").classList.remove("short");
+    } else {
+      $("change").textContent = "Short by " + peso(totalsValue.total - tendered);
+      $("change").classList.add("short");
+    }
+  }
+
+  $("items").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-act]");
+    if (!button) return;
+    const index = Number(button.dataset.idx);
+    const item = cart[index];
+    if (button.dataset.act === "plus") item.qty = Math.min(99, item.qty + 1);
+    else if (button.dataset.act === "minus") {
+      item.qty -= 1;
+      if (item.qty < 1) cart.splice(index, 1);
+    } else cart.splice(index, 1);
+    setMsg("");
+    renderCart();
   });
 
-  $("detailsContent").addEventListener("click", e => {
-    const dn = e.target.closest("[data-complete]"), ca = e.target.closest("[data-cancel]");
-    if (dn) completeById(dn.dataset.complete);
-    if (ca) cancelById(ca.dataset.cancel);
+  function resetForm() {
+    cart = [];
+    $("customer").value = "";
+    $("discount").value = "";
+    $("payment").value = "Cash";
+    $("tendered").value = "";
+    $("ono").value = "AUTO";
+    $("dt").value = fmtShort(new Date());
+    setMsg("");
+    renderCart();
+  }
+
+  async function placeOrder() {
+    setMsg("");
+    if (!cart.length) return setMsg("Add at least one item to the order.");
+    const totalsValue = totals();
+    const selected = selectedDiscount();
+    const discountPercent = selected?.percent || 0;
+    const discountNote = selected?.name || "";
+    const rawTendered = $("tendered").value.trim();
+    const tendered = rawTendered === "" ? totalsValue.total : parseFloat(rawTendered);
+    if (!isFinite(tendered) || tendered < totalsValue.total) {
+      return setMsg("Amount tendered is short by " + peso(totalsValue.total - (tendered || 0)) + ".");
+    }
+
+    try {
+      await api("POST", "/orders", {
+        items: cart.map((item) => ({
+          productId: item.productId,
+          qty: item.qty,
+          price: item.price,
+          size: item.size,
+          shots: item.shots,
+          sweetness: item.sweetness,
+          ice: item.ice,
+          notes: item.notes
+        })),
+        discountPercent,
+        discountNote: discountPercent > 0 ? discountNote : "",
+        payment: $("payment").value,
+        tendered,
+        customer: $("customer").value.trim()
+      });
+      resetForm();
+      toast("\u2713 Order placed", "ok");
+      refreshOrders();
+      refreshAlerts();
+    } catch (error) {
+      setMsg(error.message);
+    }
+  }
+
+  $("payBtn").addEventListener("click", placeOrder);
+  $("cancelBtn").addEventListener("click", async () => {
+    const dirty = cart.length || $("customer").value.trim();
+    if (dirty && !(await BBDialog.confirm("Clear this order?", "The current order will be cleared."))) return;
+    resetForm();
   });
   document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeModal(b.dataset.close)));
   document.querySelectorAll("[data-soon]").forEach(b => b.addEventListener("click", () => showToast("Not part of this demo yet.")));
@@ -471,4 +656,24 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) { syncOrderDate(); refreshOrders().catch(() => {}); refreshStockAlerts(); }
   });
-});
+
+  async function init() {
+    renderChips();
+    try {
+      backendProducts = await api("GET", "/products?available=true");
+    } catch (error) {
+      setMsg(error.message);
+    }
+    try {
+      activeDiscounts = await api("GET", "/discounts?active=true");
+    } catch (error) {
+      setMsg(error.message);
+    }
+    renderDiscountOptions();
+    renderProducts();
+    resetForm();
+    await Promise.all([refreshOrders(), refreshAlerts()]);
+  }
+
+  init();
+})();

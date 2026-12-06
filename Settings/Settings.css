@@ -255,34 +255,29 @@ input[readonly] {
   border-color: var(--bb-teal);
 }
 
-.chip .count {
-  opacity: .7;
-  margin-left: 4px;
-}
-
-.chips {
+.card-toolbar {
   display: flex;
-  gap: 6px;
-  margin-bottom: 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
 }
 
-.filter-bar input[type="search"] {
-  width: 190px;
-  min-height: 34px;
-  padding: 6px 10px;
-  font-size: 12px;
+.card-toolbar h2 { margin: 0; }
+.toolbar-buttons { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.toolbar-buttons .btn-card-action,
+.card-toolbar > .btn-card-action {
+  width: auto;
+  margin: 0;
+  border-style: solid;
 }
+.toolbar-buttons button:disabled { opacity: .48; cursor: not-allowed; }
+.toolbar-buttons .danger-action { color: #8a2f22; border-color: #d8a99d; }
+.section-hint { color: var(--ink-soft); margin: -4px 0 14px; }
 
-.tbl {
-  border: 1px solid var(--bb-line);
-  border-radius: 10px;
-  overflow: hidden;
-  background: #fff;
-}
-
-.tbl.scroll {
-  overflow: auto;
-  max-height: 460px;
+/* Tables */
+.table-wrap {
+  overflow-x: auto;
 }
 
 table {
@@ -320,30 +315,11 @@ tbody tr:hover {
   background: #fbf8f1;
 }
 
-tbody tr.sel td,
-tbody tr.sel {
-  background: #f5efe2;
-}
+#productsTableBody tr { cursor: pointer; }
+#productsTableBody tr.selected-row { background: #efe2cf; outline: 2px solid #b98555; outline-offset: -2px; }
 
-tr.off td:first-child {
-  opacity: .6;
-}
-
-td.empty {
-  white-space: normal;
-  color: var(--bb-muted);
-  text-align: center;
-  padding: 22px 12px;
-  cursor: default;
-}
-
-.hint-row {
-  margin: 8px 0 0;
-  font-size: 11px;
-  color: var(--bb-muted);
-}
-
-.badge {
+/* Badge (Yes/Active) */
+.badge-yes {
   display: inline-block;
   border-radius: 999px;
   padding: 2px 8px;
@@ -590,7 +566,12 @@ label.check input {
   min-height: 0;
 }
 
-.modal-foot {
+@media (max-width: 640px) {
+  .card-toolbar { align-items: flex-start; flex-direction: column; }
+  .toolbar-buttons { width: 100%; justify-content: flex-start; }
+}
+
+.modal-btns {
   display: flex;
   align-items: center;
   gap: 8px;

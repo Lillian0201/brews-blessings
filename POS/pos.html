@@ -142,17 +142,36 @@
             <button type="button" data-quick="500">₱500</button><button type="button" data-quick="1000"
               class="q1000">₱1,000</button>
           </div>
-          <div class="numpad" id="numpad">
-            <button type="button">1</button><button type="button">2</button><button type="button">3</button>
-            <button type="button">4</button><button type="button">5</button><button type="button">6</button>
-            <button type="button">7</button><button type="button">8</button><button type="button">9</button>
-            <button type="button">.</button><button type="button">0</button><button type="button" data-back>⌫</button>
+        </div>
+
+        <label class="items-label">Items</label>
+        <div class="items" id="items"></div>
+
+        <div class="line"><span>Subtotal</span><span id="subtotal">₱0</span></div>
+
+        <div class="line edit">
+          <label class="plain" for="discount">Discount</label>
+          <div class="amt">
+            <small class="hint" id="discHint"></small>
+            <select class="input" id="discount" aria-label="Choose a discount">
+              <option value="">No discount</option>
+            </select>
           </div>
           <div class="row change"><span>Change</span><strong id="payChange">₱0</strong></div>
         </div>
-        <div class="pay-actions">
-          <button class="btn" data-close="paymentModal" type="button">Cancel</button>
-          <button class="btn primary" id="confirmPayBtn" type="button">Pay now</button>
+
+    <div class="line total"><span>Total</span><span id="total">₱0</span></div>
+
+    <div class="row">
+      <div>
+        <label for="payment">Payment</label>
+        <input class="input locked" id="payment" value="Cash" readonly aria-readonly="true">
+      </div>
+      <div>
+        <label for="tendered">Amount tendered</label>
+        <div class="money">
+          <span aria-hidden="true">₱</span>
+          <input class="input" id="tendered" type="number" min="0" step="any" inputmode="decimal" placeholder="0">
         </div>
       </div>
     </section>

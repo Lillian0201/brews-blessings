@@ -67,9 +67,6 @@ def apply_bootstrap() -> None:
             ("migrations/003_pos_catalog_prices.sql", lambda cur: False),
             ("migrations/004_default_grandeur_price.sql", lambda cur: False),
             ("migrations/005_discounts.sql", lambda cur: table_exists(cur, "discounts")),
-            ("migrations/006_product_images.sql", lambda cur: False),
-            ("migrations/007_product_costings.sql", lambda cur: table_exists(cur, "productcosting")),
-            ("migrations/008_login_rate_limits.sql", lambda cur: table_exists(cur, "login_rate_limits")),
         ):
             with conn.cursor() as cur:
                 cur.execute("SELECT 1 FROM schema_migrations WHERE filename = %s", (filename,))

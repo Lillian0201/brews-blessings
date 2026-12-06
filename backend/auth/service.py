@@ -7,6 +7,42 @@ from src.core.security import password_matches
 from auth.repository import find_login_user
 
 SESSION_COOKIE = "bb_session"
+LOGIN_LIMIT = 5
+LOGIN_WINDOW_MINUTES = 15
+
+
+def _login_ip_hash(ip_address: str) -> str:
+    return hashlib.sha256(ip_address.encode("utf-8")).hexdigest()
+
+
+def ensure_login_allowed(cur, ip_address: str) -> None:
+    cur.execute(
+        "SELECT failures, window_started > CURRENT_TIMESTAMP - (%s * INTERVAL '1 minute') "
+        "AS window_active "
+        "FROM login_rate_limits WHERE ip_hash = %s",
+        (LOGIN_WINDOW_MINUTES, _login_ip_hash(ip_address)),
+    )
+    row = cur.fetchone()
+    if row and row["failures"] >= LOGIN_LIMIT and row["window_active"]:
+        raise ApiError(429, "Too many login attempts. Try again in 15 minutes.")
+
+
+def record_login_failure(cur, ip_address: str) -> None:
+    cur.execute(
+        "INSERT INTO login_rate_limits (ip_hash, failures) VALUES (%s, 1) "
+        "ON CONFLICT (ip_hash) DO UPDATE SET "
+        "failures = CASE WHEN login_rate_limits.window_started <= "
+        "CURRENT_TIMESTAMP - (%s * INTERVAL '1 minute') THEN 1 "
+        "ELSE login_rate_limits.failures + 1 END, "
+        "window_started = CASE WHEN login_rate_limits.window_started <= "
+        "CURRENT_TIMESTAMP - (%s * INTERVAL '1 minute') THEN CURRENT_TIMESTAMP "
+        "ELSE login_rate_limits.window_started END",
+        (_login_ip_hash(ip_address), LOGIN_WINDOW_MINUTES, LOGIN_WINDOW_MINUTES),
+    )
+
+
+def clear_login_failures(cur, ip_address: str) -> None:
+    cur.execute("DELETE FROM login_rate_limits WHERE ip_hash = %s", (_login_ip_hash(ip_address),))
 
 
 def login(cur, body: dict | None) -> dict:

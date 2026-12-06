@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS login_rate_limits (
+    ip_hash CHAR(64) PRIMARY KEY,
+    window_started TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    failures INTEGER NOT NULL DEFAULT 0 CHECK (failures >= 0)
+);

@@ -4,8 +4,17 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Depends, Request, Response
 from psycopg2.extras import RealDictCursor
 
-from auth.service import SESSION_COOKIE, create_session, login, revoke_session
+from auth.service import (
+    SESSION_COOKIE,
+    clear_login_failures,
+    create_session,
+    ensure_login_allowed,
+    login,
+    record_login_failure,
+    revoke_session,
+)
 from src.core.dependencies import get_current_user
+from src.core.errors import ApiError
 from src.config import get_bool
 from src.database.connection import get_cursor
 
@@ -15,11 +24,26 @@ router = APIRouter(prefix="/api")
 
 @router.post("/login")
 def login_endpoint(
+    request: Request,
     response: Response,
     cur: Annotated[RealDictCursor, Depends(get_cursor)],
     body: Annotated[Any, Body()] = None,
 ) -> dict:
-    user = login(cur, body)
+    forwarded_for = request.headers.get("x-forwarded-for", "").split(",", 1)[0].strip()
+    ip_address = forwarded_for or request.headers.get("x-real-ip") or (
+        request.client.host if request.client else "unknown"
+    )
+    ensure_login_allowed(cur, ip_address)
+    try:
+        user = login(cur, body)
+    except ApiError as exc:
+        if exc.status == 401:
+            record_login_failure(cur, ip_address)
+            # The request dependency rolls back when this API error is raised.
+            # Commit the limiter counter independently of that response path.
+            cur.connection.commit()
+        raise
+    clear_login_failures(cur, ip_address)
     token, max_age = create_session(cur, user["userid"])
     response.set_cookie(
         key=SESSION_COOKIE,

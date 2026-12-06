@@ -1,20 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Lora:wght@600;700&display=swap');
 
-:root {
-  --teal: #1f5459;
-  --teal-d: #17474b;
-  --tint: #dfe9e6;
-  --cream: #f7f3ea;
-  --bg: #ece5d8;
-  --ink: #23312f;
-  --muted: #7d8582;
-  --line: #e4ddd0;
-  --brown: #b4743f;
-  --red: #b23a3a;
-  --green: #2b7a52;
-  --serif: "Lora", Georgia, serif
-}
-
 * {
   box-sizing: border-box
 }
@@ -116,7 +101,7 @@ button {
 
 .chip-btn b {
   margin-left: 4px;
-  background: #e8c99d;
+  background: var(--brand-teal-soft);
   border-radius: 12px;
   padding: 1px 6px;
   font-size: 10px
@@ -172,7 +157,7 @@ button {
 .pill.active {
   background: var(--teal);
   border-color: var(--teal);
-  color: #fff
+  color: var(--brand-on-teal)
 }
 
 .empty {
@@ -209,21 +194,21 @@ button {
   padding: 3px 9px;
   font-size: 10px;
   font-weight: 700;
-  background: #fbe9b9;
-  color: #8f6216;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
   white-space: nowrap
 }
 
 .badge.Completed,
 .status.Completed {
-  background: #d7efdf;
-  color: #24724f
+  background: var(--ok-bg);
+  color: var(--ok-ink)
 }
 
 .badge.Cancelled,
 .status.Cancelled {
-  background: #f8d9d6;
-  color: #a44444
+  background: var(--void-bg);
+  color: var(--void-ink)
 }
 
 .status.low-stock {
@@ -232,8 +217,8 @@ button {
 }
 
 .status.out-of-stock {
-  background: #f8d9d6;
-  color: #a8281b
+  background: var(--void-bg);
+  color: var(--danger)
 }
 
 .badge.low-stock {
@@ -242,7 +227,7 @@ button {
 }
 
 .badge.out-of-stock {
-  background: #f8d7d0;
+  background: var(--brand-danger-soft);
   color: #a8281b
 }
 
@@ -262,12 +247,12 @@ button {
 }
 
 .seg button.active {
-  background: #fbe9b9;
+  background: var(--warn-bg);
   font-weight: 700
 }
 
 .seg button[data-status=Cancelled].active {
-  background: #f8d9d6
+  background: var(--void-bg)
 }
 
 .field {
@@ -334,7 +319,7 @@ button {
 .qty button {
   width: 22px;
   height: 22px;
-  border: 1px solid #c9d8d3;
+  border: 1px solid var(--brand-border);
   border-radius: 6px;
   background: #fff;
   color: var(--teal);
@@ -405,10 +390,10 @@ label.plain { margin: 0; color: inherit; font-size: 15px }
 
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 18px }
 .btn { font-weight: 500; font-size: 15px; padding: 14px; border: 0; border-radius: 6px; cursor: pointer }
-.btn.cancel { background: var(--tile); color: var(--brown-d); border: 1px solid var(--line) }
-.btn.cancel:hover { background: #e9dcc7 }
-.btn.pay { background: var(--accent); color: #fff }
-.btn.pay:hover { background: var(--accent-d) }
+.btn.cancel { background: var(--tab); color: var(--brand-ink); border: 1px solid var(--line) }
+.btn.cancel:hover { background: var(--brand-selection) }
+.btn.pay { background: var(--brand-teal); color: var(--brand-on-teal) }
+.btn.pay:hover { background: var(--brand-teal-dark) }
 
 /* Dialogs */
 dialog.modal {
@@ -435,8 +420,8 @@ dialog.modal {
 }
 
 .btn.primary:disabled {
-  background: #a9bdb9;
-  border-color: #a9bdb9;
+  background: var(--brand-teal-soft);
+  border-color: var(--brand-teal-soft);
   cursor: not-allowed
 }
 
@@ -453,7 +438,7 @@ dialog.modal {
 .btn.ghost {
   margin-top: 6px;
   font-weight: 500;
-  color: #5f6f69
+  color: var(--brand-muted)
 }
 
 .orders-head {
@@ -530,7 +515,7 @@ th {
 
 td {
   padding: 9px 12px;
-  border-top: 1px solid #f0ebe0;
+  border-top: 1px solid var(--brand-border);
   white-space: nowrap
 }
 
@@ -571,7 +556,7 @@ td {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(30, 38, 36, .45);
+  background: rgba(42, 29, 21, .45);
   backdrop-filter: blur(2px)
 }
 
@@ -1085,7 +1070,7 @@ td {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(30, 38, 36, .45);
+  background: rgba(42, 29, 21, .45);
   backdrop-filter: blur(2px)
 }
 
@@ -1272,7 +1257,7 @@ button.qty.rm {
   height: 72px;
   border-radius: 50%;
   object-fit: cover;
-  background: #fbf8f1
+  background: var(--brand-surface-soft)
 }
 
 .logo-fallback {
@@ -1310,7 +1295,7 @@ button.qty.rm {
 }
 
 .nav-item.active {
-  background: #f2ecdf;
+  background: var(--tab);
   color: var(--teal);
   font-weight: 600
 }
@@ -1384,8 +1369,8 @@ button.qty.rm {
 
 .head-actions .alert-btn {
   background: #fbecc8;
-  border-color: #ecd392;
-  color: #8a5a12
+  border-color: var(--warn-ink);
+  color: var(--warn-ink)
 }
 
 .alert-btn b {
@@ -1439,7 +1424,7 @@ button.qty.rm {
   align-content: start;
   gap: 10px;
   scrollbar-width: thin;
-  scrollbar-color: #b9c7c3 transparent
+  scrollbar-color: var(--brand-teal-soft) transparent
 }
 
 .card {
@@ -1510,7 +1495,7 @@ button.qty.rm {
   height: 100%;
   border-radius: 10px;
   overflow: hidden;
-  background: #f8efe4;
+  background: var(--brand-cream);
   display: grid;
   place-items: center;
   font-size: 30px
@@ -1544,8 +1529,8 @@ button.qty.rm {
   padding: 4px 14px;
   border: 0;
   border-radius: 999px;
-  background: #dce8e7;
-  color: #1f5459;
+  background: var(--brand-teal-soft);
+  color: var(--brand-teal);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap
@@ -1553,7 +1538,7 @@ button.qty.rm {
 
 .head-actions .chip-btn:hover,
 .phone-head .head-actions .chip-btn:hover {
-  background: #cbdedc
+  background: var(--brand-teal-soft)
 }
 
 .head-actions .chip-btn b {
@@ -1707,7 +1692,7 @@ button.stock-row:hover {
 /* Missing customer name */
 .field.invalid {
   border-color: var(--red);
-  background: #fdf1ef
+  background: var(--brand-danger-soft)
 }
 
 .panel-bottom .error {

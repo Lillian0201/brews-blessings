@@ -1,23 +1,4 @@
 /* ---------- Settings (new teal/cream design, mobile-friendly) ---------- */
-:root {
-  --bb-teal: #1f5459;
-  --bb-teal-soft: #dde9e8;
-  --bb-teal-line: #2f7d7d;
-  --bb-cream: #f7f3ea;
-  --bb-nav-active: #f2ecdf;
-  --bb-ink: #2a1d15;
-  --bb-text: #3d2e24;
-  --bb-muted: #6e6053;
-  --bb-on-teal: #f3ede2;
-  --bb-line: #e4dccd;
-  --bb-input-line: #d9d2bf;
-  --pending-bg: #fbecc8;
-  --pending-fg: #8a5a12;
-  --cancel-bg: #f8d7d0;
-  --cancel-fg: #a8281b;
-  --font-head: Georgia, serif;
-}
-
 * {
   box-sizing: border-box;
 }
@@ -90,7 +71,7 @@ h1 {
 }
 
 .btn-pay:hover {
-  background: #17424a;
+  background: var(--brand-teal-dark);
 }
 
 .btn-soft {
@@ -100,7 +81,7 @@ h1 {
 }
 
 .btn-soft:hover {
-  background: #ebe3d3;
+  background: var(--brand-tab);
 }
 
 .btn-link {
@@ -317,7 +298,7 @@ tbody tr:last-child td {
 }
 
 tbody tr:hover {
-  background: #fbf8f1;
+  background: var(--brand-surface-soft);
 }
 
 tbody tr.sel td,
@@ -558,7 +539,7 @@ label.check input {
   align-items: center;
   padding: 14px 18px;
   border-bottom: 1px solid var(--bb-line);
-  background: #fbf8f1;
+  background: var(--brand-surface-soft);
 }
 
 .modal-head h3 {
@@ -596,7 +577,7 @@ label.check input {
   gap: 8px;
   padding: 12px 18px;
   border-top: 1px solid var(--bb-line);
-  background: #fbf8f1;
+  background: var(--brand-surface-soft);
 }
 
 .spacer {
@@ -745,7 +726,7 @@ label.check input {
   overflow: hidden;
   border: 1px dashed var(--line, #ddd);
   border-radius: 10px;
-  background: #faf8f3;
+  background: var(--brand-surface-soft);
   color: #777;
 }
 

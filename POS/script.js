@@ -6,6 +6,7 @@ const DISCOUNT_RATE = 0.20;
 const LOGO_SRC = typeof BRAND_LOGO !== "undefined" ? BRAND_LOGO : "logo.png";
 
 let activeCategory = "coffee", cart = [], currentProduct = null, currentOptions = {}, orders = [], stockAlerts = [];
+let productSnapshot = null;
 let filter = "All", toastTimer = null, paymentSaving = false;
 
 const $ = id => document.getElementById(id);
@@ -80,7 +81,7 @@ function renderCategories() {
 }
 function renderProducts() {
   const list = ALL_PRODUCTS.filter(p => p.cat === activeCategory);
-  $("products").innerHTML = list.map(p => {
+  const html = list.map(p => {
     const min = Math.min(...Object.values(p.prices));
     const price = money(min);
     const photo = p.productImage || (typeof PRODUCT_IMAGES !== "undefined" ? (PRODUCT_IMAGES[p.imageKey || p.id] || null) : null);
@@ -90,6 +91,18 @@ function renderProducts() {
         <span class="card-foot"><span class="card-price">${price}</span></span></span>
       <span class="thumb">${thumb}</span></button>`;
   }).join("") || `<div class="empty">No drinks in this category.</div>`;
+  const products = $("products");
+  if (products.innerHTML !== html) products.innerHTML = html;
+}
+function syncProducts(products) {
+  const snapshot = JSON.stringify(products.map(p => [
+    p.id, p.name, p.category, p.available, p.price,
+    p.prices?.Classic, p.prices?.Grandeur, p.prices?.Hot
+  ]));
+  if (snapshot === productSnapshot) return;
+  syncMenuFromDatabase(products);
+  productSnapshot = snapshot;
+  renderProducts();
 }
 const findProduct = id => ALL_PRODUCTS.find(p => p.id === id);
 const defaultOptions = p => ({ size: p.isHot ? "Hot" : "Classic", shots: "No Shot", ice: p.isHot ? "" : "Regular ice", sweetness: "100%" });
@@ -409,12 +422,12 @@ document.addEventListener("DOMContentLoaded", () => {
   $("orderDate").value = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit"
   }).format(new Date());
-  api("GET", "/products?available=true&include_images=true").then(products => { syncMenuFromDatabase(products); renderProducts(); })
+  api("GET", "/products?available=true&include_images=true").then(syncProducts)
     .catch(error => showToast(`Menu could not load: ${error.message}`));
   refreshOrders().catch(error => showToast(`Orders could not load: ${error.message}`));
   window.setInterval(() => {
     if (document.hidden) return;
-    api("GET", "/products?available=true").then(products => { syncMenuFromDatabase(products); renderProducts(); }).catch(() => {});
+    api("GET", "/products?available=true").then(syncProducts).catch(() => {});
     refreshOrders().catch(() => {}); refreshStockAlerts();
   }, 20000);
   document.addEventListener("visibilitychange", () => {

@@ -23,15 +23,19 @@ site; local browser development calls the API on `127.0.0.1:5001`.
    DEMO Login Credentials
    Owner
    user: owner
-   password: owner123
+   password: owner1234
 
    Barista 
    user: barista
-   password: barista123
+   password: barista1234
 
    Barista2
    user: barista2
    password: barista456
+
+   Admin
+   user: admin1
+   password: admin1234
 
    Vercel Deployment Production Link
    https://vercel.com/lillian20/brews-blessings
